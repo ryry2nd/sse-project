@@ -7,9 +7,12 @@ bool Unusable::initModuleJITMax(const char* path) {return false;}
 void Unusable::removeJITMax() {}
 void *Unusable::getFunctionJITMax(const char *funcname) {return nullptr;}
 #else
+#include <map>
 #include <memory>
+#include <mutex>
 #include <set>
 #include <string>
+#include <vector>
 
 #include <llvm/ExecutionEngine/Orc/LLJIT.h>
 #include <llvm/IR/Constants.h>
@@ -22,6 +25,43 @@ void *Unusable::getFunctionJITMax(const char *funcname) {return nullptr;}
 
 using namespace llvm;
 using namespace llvm::orc;
+
+struct HostExport {
+	void *addr;
+	bool isFunction;
+};
+
+static std::map<std::string, HostExport> g_hostExports;
+static std::mutex g_hostExportsMutex;
+
+class HostExportsGenerator : public DefinitionGenerator {
+public:
+	Error tryToGenerate(LookupState &, LookupKind, JITDylib &JD,
+						JITDylibLookupFlags,
+						const SymbolLookupSet &Names) override {
+		SymbolMap found;
+		{
+			std::lock_guard<std::mutex> lk(g_hostExportsMutex);
+			for (auto &KV : Names) {
+				const SymbolStringPtr &name = KV.first;
+				auto it = g_hostExports.find((*name).str());
+				if (it == g_hostExports.end())
+					continue;
+
+				JITSymbolFlags flags = JITSymbolFlags::Exported;
+				if (it->second.isFunction)
+					flags |= JITSymbolFlags::Callable;
+
+				found[name] = {ExecutorAddr::fromPtr(it->second.addr), flags};
+			}
+		}
+
+		if (found.empty())
+			return Error::success();
+
+		return JD.define(absoluteSymbols(std::move(found)));
+	}
+};
 
 class LLVMRuntime {
 public:
@@ -60,6 +100,7 @@ public:
 			return;
 		}
 		m_jit->getMainJITDylib().addGenerator(std::move(*gen));
+		m_jit->getMainJITDylib().addGenerator(std::make_unique<HostExportsGenerator>());
 	}
 
 	~LLVMRuntime() {
@@ -99,9 +140,23 @@ public:
 			}
 		}
 
-		for (auto &f : *module)
-			if (!f.isDeclaration())
-				m_defined.insert(f.getName().str());
+		std::vector<std::pair<std::string, bool>> exported;
+
+		for (auto &f : *module) {
+			if (f.isDeclaration())
+				continue;
+			m_defined.insert(f.getName().str());
+			if (!f.hasLocalLinkage() && !f.hasLinkOnceLinkage() && !f.isIntrinsic())
+				exported.emplace_back(f.getName().str(), true);
+		}
+
+		for (auto &g : module->globals()) {
+			if (g.isDeclaration())
+				continue;
+			if (!g.hasLocalLinkage() && !g.hasLinkOnceLinkage() &&
+				!g.getName().starts_with("llvm."))
+				exported.emplace_back(g.getName().str(), false);
+		}
 
 		ThreadSafeModule tsm(std::move(module), std::move(context));
 
@@ -114,6 +169,25 @@ public:
 			logAllUnhandledErrors(std::move(e), errs(), "[JIT] initialize (global constructors) failed: ");
 			return false;
 		}
+
+		std::vector<std::pair<std::string, HostExport>> resolved;
+
+		for (auto &[name, isFunction] : exported) {
+			auto sym = m_jit->lookup(name);
+			if (!sym) {
+				consumeError(sym.takeError());
+				continue;
+			}
+			std::string mangled = (*m_jit->mangleAndIntern(name)).str();
+			resolved.push_back({mangled, {sym->toPtr<void *>(), isFunction}});
+		}
+
+		{
+			std::lock_guard<std::mutex> lk(g_hostExportsMutex);
+			for (auto &[mangled, exp] : resolved)
+				g_hostExports[mangled] = exp;
+		}
+
 		m_initialized = true;
 
 		return true;

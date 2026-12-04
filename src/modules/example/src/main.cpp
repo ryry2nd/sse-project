@@ -180,6 +180,11 @@ extern "C" {
 					setupExample();
 					return;
 				}
+				else if (key == SDLK_3) {
+					current = 3;
+					setupExample();
+					return;
+				}
 			}
 		}
 		else {
