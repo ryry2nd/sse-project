@@ -71,13 +71,13 @@ void eventExample(Event *e) {
 	LoaderE(l.event)(e);
 }
 
-extern "C" void exitModule() {
-	shutdownExample();
-	current = -1;
+// extern "C" void exitModule() {
+// 	shutdownExample();
+// 	current = -1;
 
-	win->setMode(Window::WindowMode::WindowedMode);
-	win->setBackgroundColor({0, 0, 0, 1.0f});
-}
+// 	win->setMode(Window::WindowMode::WindowedMode);
+// 	win->setBackgroundColor({0, 0, 0, 1.0f});
+// }
 
 extern "C" {
 	void setup() {

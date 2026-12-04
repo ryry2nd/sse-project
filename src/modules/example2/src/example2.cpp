@@ -36,7 +36,7 @@ std::string MODULE_ID;
 #define ratio ExApi::ratio
 
 extern "C" {
-	void exitModule();
+	// void exitModule();
 	void setLoader(int, ExApi::Loader);
 }
 
@@ -402,7 +402,7 @@ void event2(Event *event) {
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
 		if (key == SDLK_ESCAPE) {
-			exitModule();
+			// exitModule();
 			return;
 		}
 	}
