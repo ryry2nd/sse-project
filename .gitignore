@@ -5,4 +5,5 @@ build
 !.vscode/tasks.json
 .ignoreme/
 .ccache
+.cache
 __pycache__
