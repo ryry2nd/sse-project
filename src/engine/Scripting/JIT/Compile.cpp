@@ -223,7 +223,7 @@ void Useable::eventJIT(long id, void *e) {
 
 	void *p = it->second.event;
 	it->second.thread->execute([&]{
-		if (p) {
+		if (p && e) {
 			FuncPointerP func = reinterpret_cast<FuncPointerP>(p);
 
 			func(e);

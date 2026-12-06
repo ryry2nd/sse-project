@@ -369,8 +369,8 @@ extern "C" {
 	}
 
 	void ScriptingDestroy() {
-		for (auto it = pkgs.rbegin(); it != pkgs.rend(); ++it) {
-			auto& pkg = *it;
+		for (int i = pkgs.size() - 1; i >= 0; i--) {
+			auto& pkg = pkgs[i];
 
 			try {
 				SCOPE("Scripting::Modules::Destroy");

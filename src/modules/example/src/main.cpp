@@ -96,11 +96,11 @@ extern "C" {
 	Engine::Rendering::Font *getFont() {
 		return font;
 	}
-	std::string get_path() {
-		return MODULE_PATH;
+	const char *get_path() {
+		return MODULE_PATH.c_str();
 	}
-	std::string get_id() {
-		return MODULE_ID;
+	const char *get_id() {
+		return MODULE_ID.c_str();
 	}
 }
 

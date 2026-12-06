@@ -77,7 +77,7 @@ public:
 		}
 		auto jtmb = std::move(*jtmbOrErr);
 		jtmb.setRelocationModel(Reloc::PIC_);
-		jtmb.setCodeModel(CodeModel::Small); // if you still get "out of range", try CodeModel::Large
+		jtmb.setCodeModel(CodeModel::Small);
 
 		auto jitOrErr = LLJITBuilder()
 			.setJITTargetMachineBuilder(std::move(jtmb))

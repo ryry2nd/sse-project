@@ -22,11 +22,6 @@ using namespace Engine::Input;
 
 using namespace ObjectSpace;
 
-namespace ExApi {
-	std::string MODULE_PATH;
-	std::string MODULE_ID;
-}
-
 namespace Ex1 {
 Object mattex;
 Object mat;
@@ -50,6 +45,8 @@ glm::vec3 camRot;
 
 std::string MODULE_PATH;
 std::string MODULE_ID;
+std::string MODULE_PATH_PARENT;
+std::string MODULE_ID_PARENT;
 
 #define res ExApi::res
 #define ratio ExApi::ratio
@@ -80,9 +77,9 @@ void setup1() {
 	Module::runFunction<void>("com.ryan.std", buildVoxelGrid, &vertsbox, &indsbox, glm::vec3(1000.0f));
 
 	Shader *cubeShader = createShader((MODULE_PATH + "/shaders/floatCube").c_str());
-	Shader *tex2dShader = createShader((ExApi::MODULE_PATH + "/shaders/tex2d").c_str());
+	Shader *tex2dShader = createShader((MODULE_PATH_PARENT + "/shaders/tex2d").c_str());
 	Shader *cubeInstanceShader = createShader((MODULE_PATH + "/shaders/instanceCube").c_str());
-	Shader *debugVectorShader = createShader((ExApi::MODULE_PATH + "/shaders/debugVector").c_str());
+	Shader *debugVectorShader = createShader((MODULE_PATH_PARENT + "/shaders/debugVector").c_str());
 	Shader *textShader = createShader((MODULE_PATH + "/shaders/text").c_str());
 	Shader *monkeyShader = createShader((MODULE_PATH + "/shaders/monkey").c_str());
 	Shader *objectShader = createShader((MODULE_PATH + "/shaders/object").c_str());
@@ -391,9 +388,7 @@ void event1(Event *event) {
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
 		if (key == SDLK_ESCAPE) {
-			info("before exit");
 			Module::runFunction<void>("com.ryan.example", exitModule);
-			info("after exit");
 			return;
 		}
 	}
@@ -419,8 +414,18 @@ extern "C" void setup() {
 	MODULE_ID = Engine::Module::getCurrentRunning();
 	MODULE_PATH = Engine::Module::idToPath(MODULE_ID.c_str());
 
-	ExApi::MODULE_PATH = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_path"));
-	ExApi::MODULE_ID = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_id"));
+	const char* path = Module::runFunction<const char*>(
+		"com.ryan.example",
+		Module::getFunction("com.ryan.example", "get_path")
+	);
+
+	const char* id = Module::runFunction<const char*>(
+		"com.ryan.example",
+		Module::getFunction("com.ryan.example", "get_id")
+	);
+
+	MODULE_PATH_PARENT = path ? path : "";
+	MODULE_ID_PARENT = id ? id : "";
 
 	exitModule = Module::getFunction("com.ryan.example", "exitModule");
 	setLoader  = Module::getFunction("com.ryan.example", "setLoader");

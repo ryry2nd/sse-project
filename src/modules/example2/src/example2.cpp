@@ -25,12 +25,9 @@ using namespace Engine::Input;
 
 using namespace ObjectSpace;
 
-namespace ExApi {
-	std::string MODULE_PATH;
-	std::string MODULE_ID;
-}
-
 namespace Ex2 {
+std::string MODULE_PATH_PARENT;
+std::string MODULE_ID_PARENT;
 std::string MODULE_PATH;
 std::string MODULE_ID;
 
@@ -243,8 +240,8 @@ void setup2() {
 	cam.view = cameraGetView(camPos, camRot);
 
 
-	Shader *debugVectorShader = createShader((ExApi::MODULE_PATH + "/shaders/debugVector").c_str());
-	Shader *tex2dShader = createShader((ExApi::MODULE_PATH + "/shaders/tex2d").c_str());
+	Shader *debugVectorShader = createShader((MODULE_PATH_PARENT + "/shaders/debugVector").c_str());
+	Shader *tex2dShader = createShader((MODULE_PATH_PARENT + "/shaders/tex2d").c_str());
 
 	std::vector<Vert> vertsflat;
 	std::vector<Ind> indsflat;
@@ -419,8 +416,18 @@ extern "C" void setup() {
 	MODULE_ID = Engine::Module::getCurrentRunning();
 	MODULE_PATH = Engine::Module::idToPath(MODULE_ID.c_str());
 
-	ExApi::MODULE_PATH = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_path"));
-	ExApi::MODULE_ID = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_id"));
+	const char* path = Module::runFunction<const char*>(
+		"com.ryan.example",
+		Module::getFunction("com.ryan.example", "get_path")
+	);
+
+	const char* id = Module::runFunction<const char*>(
+		"com.ryan.example",
+		Module::getFunction("com.ryan.example", "get_id")
+	);
+
+	MODULE_PATH_PARENT = path ? path : "";
+	MODULE_ID_PARENT = id ? id : "";
 
 	exitModule = Module::getFunction("com.ryan.example", "exitModule");
 	setLoader  = Module::getFunction("com.ryan.example", "setLoader");
