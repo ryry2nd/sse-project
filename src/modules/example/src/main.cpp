@@ -19,6 +19,10 @@ std::unordered_map<int, ExApi::Loader> loaders;
 
 int current = -1;
 
+Engine::Rendering::Window *win = nullptr;
+Engine::Rendering::FrameBuffer *fbo = nullptr;
+Engine::Rendering::Font *font = nullptr;
+
 extern "C" void setLoader(int f, ExApi::Loader l) {
 	if (f < 0) return;
 	loaders[f] = l;
@@ -71,13 +75,34 @@ void eventExample(Event *e) {
 	LoaderE(l.event)(e);
 }
 
-// extern "C" void exitModule() {
-// 	shutdownExample();
-// 	current = -1;
+extern "C" void exitModule() {
+	shutdownExample();
+	current = -1;
 
-// 	win->setMode(Window::WindowMode::WindowedMode);
-// 	win->setBackgroundColor({0, 0, 0, 1.0f});
-// }
+	win->setMode(Window::WindowMode::WindowedMode);
+	win->setBackgroundColor({0, 0, 0, 1.0f});
+}
+
+std::string MODULE_PATH;
+std::string MODULE_ID;
+
+extern "C" {
+	Engine::Rendering::Window *getWin() {
+		return win;
+	}
+	Engine::Rendering::FrameBuffer *getFbo() {
+		return fbo;
+	}
+	Engine::Rendering::Font *getFont() {
+		return font;
+	}
+	std::string get_path() {
+		return MODULE_PATH;
+	}
+	std::string get_id() {
+		return MODULE_ID;
+	}
+}
 
 extern "C" {
 	void setup() {
@@ -103,15 +128,6 @@ extern "C" {
 		win->setMode(Window::WindowMode::WindowedMode);
 		win->setBackgroundColor({0, 0, 0, 1.0f});
 
-		auto build2DFace = (void (*) (
-			std::vector<Vert>& vertices,
-			std::vector<Ind>& indices,
-			glm::vec2 size,
-			glm::vec3 position,
-			glm::vec2 uvMin,
-			glm::vec2 uvMax
-		)) Module::getFunction("com.ryan.std", "build2DFace");
-
 		Surface texsurf;
 		font->RenderText("Type the example you want", glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), &texsurf);
 		Image *fontimg = createImage(&texsurf, ImageSettings::tex());
@@ -121,7 +137,7 @@ extern "C" {
 		std::vector<Vert> vertsfbo;
 		std::vector<Ind> indsfbo;
 
-		build2DFace(vertsfbo, indsfbo, {1, 1}, {0, 0, 1}, {0, 0}, {1, 1});
+		Module::runFunction<void>("com.ryan.std", Module::getFunction("com.ryan.std", "build2DFace"), &vertsfbo, &indsfbo, glm::vec2(1, 1), glm::vec3(0, 0, 1), glm::vec2(0, 0), glm::vec2(1, 1));
 
 		Mesh *flatMesh = createMesh(vertsfbo.data(), vertsfbo.size(), indsfbo.data(), indsfbo.size());
 
@@ -138,6 +154,8 @@ extern "C" {
 		if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
 			return;
 		}
+
+		info("{}", current);
 
 		if (current < 0) {
 			win->update();

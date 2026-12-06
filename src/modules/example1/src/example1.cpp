@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <engine/Engine.hpp>
 #include <glm/glm.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
@@ -20,6 +21,11 @@ using namespace Engine::Logging;
 using namespace Engine::Input;
 
 using namespace ObjectSpace;
+
+namespace ExApi {
+	std::string MODULE_PATH;
+	std::string MODULE_ID;
+}
 
 namespace Ex1 {
 Object mattex;
@@ -45,16 +51,14 @@ glm::vec3 camRot;
 std::string MODULE_PATH;
 std::string MODULE_ID;
 
-#define win ExApi::win
-#define fbo ExApi::fbo
-#define font ExApi::font
 #define res ExApi::res
 #define ratio ExApi::ratio
 
-extern "C" {
-	void exitModule();
-	void setLoader(int, ExApi::Loader);
-}
+JitFunction exitModule;
+JitFunction setLoader;
+Engine::Rendering::Window *win = nullptr;
+Engine::Rendering::FrameBuffer *fbo = nullptr;
+Engine::Rendering::Font *font = nullptr;
 
 void setup1() {
 	win->setMode(Window::WindowMode::WindowedMouseMode);
@@ -66,25 +70,14 @@ void setup1() {
 
 	model = glm::mat4(1.0f);
 
-	auto buildVoxelGrid = (void (*) (
-		std::vector<Vert>& vertices,
-		std::vector<Ind>& indices,
-		glm::vec3 size
-	)) Module::getFunction("com.ryan.std", "buildVoxelGrid");
+	auto buildVoxelGrid = Module::getFunction("com.ryan.std", "buildVoxelGrid");
 
-	auto build2DFace = (void (*) (
-		std::vector<Vert>& vertices,
-		std::vector<Ind>& indices,
-		glm::vec2 size,
-		glm::vec3 position,
-		glm::vec2 uvMin,
-		glm::vec2 uvMax
-	)) Module::getFunction("com.ryan.std", "build2DFace");
+	auto build2DFace = Module::getFunction("com.ryan.std", "build2DFace");
 
 
 	std::vector<Vert> vertsbox;
 	std::vector<Ind> indsbox;
-	buildVoxelGrid(vertsbox, indsbox, glm::vec3(1000.0f));
+	Module::runFunction<void>("com.ryan.std", buildVoxelGrid, &vertsbox, &indsbox, glm::vec3(1000.0f));
 
 	Shader *cubeShader = createShader((MODULE_PATH + "/shaders/floatCube").c_str());
 	Shader *tex2dShader = createShader((ExApi::MODULE_PATH + "/shaders/tex2d").c_str());
@@ -108,7 +101,7 @@ void setup1() {
 	#define TEX_SCALE 1.0f
 	const float TEX_RATIO = fontimg->getWidth() / fontimg->getHeight();
 
-	build2DFace(vertsflat, indsflat, {TEX_RATIO * TEX_SCALE, TEX_SCALE}, {0, 0, 0}, {0, 0}, {1, 1});
+	Module::runFunction<void>("com.ryan.std", build2DFace, &vertsflat, &indsflat, glm::vec2(TEX_RATIO * TEX_SCALE, TEX_SCALE), glm::vec3(0, 0, 0), glm::vec2(0, 0), glm::vec2(1, 1));
 	Mesh *texplane = createMesh(vertsflat.data(), vertsflat.size(), indsflat.data(), indsflat.size());
 
 	camBuff = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(CameraStruct), &cam);
@@ -172,14 +165,14 @@ void setup1() {
 	std::vector<Vert> vertsfbo;
 	std::vector<Ind> indsfbo;
 
-	build2DFace(vertsfbo, indsfbo, {1, 1}, {0, 0, 1}, {0, 1}, {1, 0});
+	Module::runFunction<void>("com.ryan.std", build2DFace, &vertsfbo, &indsfbo, glm::vec2(1, 1), glm::vec3(0, 0, 1), glm::vec2(0, 1), glm::vec2(1, 0));
 
 	Mesh *fboMesh = createMesh(vertsfbo.data(), vertsfbo.size(), indsfbo.data(), indsfbo.size());
 
 	vertsfbo.clear();
 	indsfbo.clear();
 
-	build2DFace(vertsfbo, indsfbo, {1, 1}, {0, 0, 1}, {0, 0}, {1, 1});
+	Module::runFunction<void>("com.ryan.std", build2DFace, &vertsfbo, &indsfbo, glm::vec2(1, 1), glm::vec3(0, 0, 1), glm::vec2(0, 0), glm::vec2(1, 1));
 
 	Mesh *flatMesh = createMesh(vertsfbo.data(), vertsfbo.size(), indsfbo.data(), indsfbo.size());
 
@@ -398,7 +391,9 @@ void event1(Event *event) {
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
 		if (key == SDLK_ESCAPE) {
-			exitModule();
+			info("before exit");
+			Module::runFunction<void>("com.ryan.example", exitModule);
+			info("after exit");
 			return;
 		}
 	}
@@ -424,12 +419,22 @@ extern "C" void setup() {
 	MODULE_ID = Engine::Module::getCurrentRunning();
 	MODULE_PATH = Engine::Module::idToPath(MODULE_ID.c_str());
 
+	ExApi::MODULE_PATH = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_path"));
+	ExApi::MODULE_ID = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_id"));
+
+	exitModule = Module::getFunction("com.ryan.example", "exitModule");
+	setLoader  = Module::getFunction("com.ryan.example", "setLoader");
+
+	win = Module::runFunction<Window*>("com.ryan.example", Module::getFunction("com.ryan.example", "getWin"));
+	fbo = Module::runFunction<FrameBuffer*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFbo"));
+	font = Module::runFunction<Font*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFont"));
+
 	ExApi::Loader e;
 	e.setup = (void *)&setup1;
 	e.loop = (void *)&loop1;
 	e.event = (void *)&event1;
 	e.shutdown = (void *)&shutdown1;
 
-	setLoader(1, e);
+	Module::runFunction<void>("com.ryan.example", setLoader, 1, e);
 }
 }

@@ -20,20 +20,28 @@ using namespace Engine::Input;
 
 using namespace ObjectSpace;
 
+namespace ExApi {
+	std::string MODULE_PATH;
+	std::string MODULE_ID;
+}
+
 namespace Ex3 {
 std::string MODULE_PATH;
 std::string MODULE_ID;
 
-#define win ExApi::win
-#define fbo ExApi::fbo
-#define font ExApi::font
 #define res ExApi::res
 #define ratio ExApi::ratio
 
-extern "C" {
-	void exitModule();
-	void setLoader(int, ExApi::Loader);
-}
+// extern "C" {
+// 	void exitModule();
+// 	void setLoader(int, ExApi::Loader);
+// }
+
+JitFunction exitModule;
+JitFunction setLoader;
+Engine::Rendering::Window *win = nullptr;
+Engine::Rendering::FrameBuffer *fbo = nullptr;
+Engine::Rendering::Font *font = nullptr;
 
 static Object debugMat;
 static Object fboMat;
@@ -399,7 +407,7 @@ void event3(Event *event) {
 	// if (type == EventType::KeyDown) {
 	// 	auto key = event->key;
 	// 	if (key == SDLK_ESCAPE) {
-	// 		exitModule();
+	// 		Module::runFunction<void>("com.ryan.example", exitModule);
 	// 		return;
 	// 	}
 	// }
@@ -420,12 +428,22 @@ extern "C" void setup() {
 	MODULE_ID = Engine::Module::getCurrentRunning();
 	MODULE_PATH = Engine::Module::idToPath(MODULE_ID.c_str());
 
+	ExApi::MODULE_PATH = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_path"));
+	ExApi::MODULE_ID = Module::runFunction<std::string>("com.ryan.example", Module::getFunction("com.ryan.example", "get_id"));
+
+	exitModule = Module::getFunction("com.ryan.example", "exitModule");
+	setLoader  = Module::getFunction("com.ryan.example", "setLoader");
+
+	win = Module::runFunction<Window*>("com.ryan.example", Module::getFunction("com.ryan.example", "getWin"));
+	fbo = Module::runFunction<FrameBuffer*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFbo"));
+	font = Module::runFunction<Font*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFont"));
+
 	ExApi::Loader e;
 	e.setup = (void *)&setup3;
 	e.loop = (void *)&loop3;
 	e.event = (void *)&event3;
 	e.shutdown = (void *)&shutdown3;
 
-	setLoader(3, e);
+	Module::runFunction<void>("com.ryan.example", setLoader, 3, e);
 }
 }

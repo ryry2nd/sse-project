@@ -21,20 +21,32 @@ private:
     std::thread worker;
 
     std::mutex mutex;
+    std::mutex joinMutex;
     std::condition_variable cv;
 
     std::queue<std::function<void()>> commands;
 
+    std::thread::id workerId{};
+
     bool running = true;
 
+    bool isWorkerThread() {
+        std::lock_guard<std::mutex> lock(mutex);
+        return std::this_thread::get_id() == workerId;
+    }
+
     void run() {
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            workerId = std::this_thread::get_id();
+        }
+
         while (true) {
             std::function<void()> command;
 
             {
                 std::unique_lock<std::mutex> lock(mutex);
 
-                // SLEEP HERE until a command arrives.
                 cv.wait(lock, [&] {
                     return !commands.empty() || !running;
                 });
@@ -58,36 +70,57 @@ public:
     void send(std::function<void()> command) {
         {
             std::lock_guard<std::mutex> lock(mutex);
+
+            if (!running)
+                throw std::runtime_error("ModuleThread is stopped");
+
             commands.push(std::move(command));
         }
 
         cv.notify_one();
     }
 
-	template<typename F>
-	auto execute(F&& fn) -> std::invoke_result_t<F> {
-		using R = std::invoke_result_t<F>;
+    template<typename F>
+    auto execute(F&& fn) -> std::invoke_result_t<F> {
+        using R = std::invoke_result_t<F>;
 
-		auto task = std::make_shared<std::packaged_task<R()>>(
-			std::forward<F>(fn)
-		);
+        if (isWorkerThread()) {
+            return std::invoke(std::forward<F>(fn));
+        }
 
-		auto future = task->get_future();
+        auto task = std::make_shared<std::packaged_task<R()>>(
+            std::forward<F>(fn)
+        );
 
-		send([task] {
-			(*task)();
-		});
+        auto future = task->get_future();
 
-		return future.get();
-	}
+        send([task] {
+            (*task)();
+        });
+
+        if constexpr (std::is_void_v<R>) {
+            future.get();
+        }
+        else {
+            return future.get();
+        }
+    }
 
     void stop() {
+        bool onWorker;
+
         {
             std::lock_guard<std::mutex> lock(mutex);
             running = false;
+            onWorker = (std::this_thread::get_id() == workerId);
         }
 
-        cv.notify_one();
+        cv.notify_all();
+
+        if (onWorker)
+            return;
+
+        std::lock_guard<std::mutex> lock(joinMutex);
 
         if (worker.joinable())
             worker.join();
@@ -246,6 +279,18 @@ void *Useable::getFunctionJIT(long id, const char *funcname) {
 	});
 
 	return ret;
+}
+
+void Useable::runFunctionJIT(long id, void* func) {
+    auto it = mods.find(id);
+    if (it == mods.end()) return;
+
+    using Fn = void(*)();
+    Fn fn = reinterpret_cast<Fn>(func);
+
+    it->second.thread->execute([fn] {
+        fn();
+    });
 }
 
 bool Useable::JITRunnable(long id) {

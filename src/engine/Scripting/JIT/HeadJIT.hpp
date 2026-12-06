@@ -9,6 +9,7 @@ namespace Engine::Scripting::Internal::Useable {
 	void removeJIT(long id);
 	bool JITRunnable(long id);
 	void *getFunctionJIT(long id, const char *funcname);
+	void runFunctionJIT(long id, void *func);
 
 	long idTollvm(const char *);
 

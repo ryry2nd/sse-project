@@ -25,6 +25,10 @@ extern "C" {
 		auto func = getFunctionJIT(idTollvm(libname), funcname);
 		return func;
 	}
+	void hostRunFunction(const char *libname, void *func) {
+		using namespace Engine::Scripting::Internal::Useable;
+		runFunctionJIT(idTollvm(libname), func);
+	}
 
 	const char *hostIdToPath(const char *id) {
 		using namespace Engine::Scripting::Internal::Useable;

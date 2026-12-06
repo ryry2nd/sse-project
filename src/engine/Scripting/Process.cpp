@@ -313,7 +313,7 @@ extern "C" {
 			}
 		}
 
-		for (int i = pkgs.size() - 1; i >= 0; i--) {
+		for (int i = 0; i < pkgs.size(); i++) {
 			auto &pkg = pkgs[i];
 			try {
 				SCOPE("Scripting::Modules::Setup");
