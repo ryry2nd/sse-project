@@ -155,8 +155,6 @@ extern "C" {
 			return;
 		}
 
-		info("{}", current);
-
 		if (current < 0) {
 			win->update();
 			win->clearBackground();
