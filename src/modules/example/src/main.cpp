@@ -3,7 +3,6 @@
 
 #include <SDL3/SDL_events.h>
 #include <Object.hpp>
-#include <unordered_map>
 
 using namespace Engine;
 using namespace Engine::Rendering;
