@@ -1,5 +1,5 @@
 #ifndef DEFAULT_MODULE
-#define DEFAULT_MODULE "modules/example1"
+#define DEFAULT_MODULE "modules/example"
 #endif
 
 static bool running = true;
