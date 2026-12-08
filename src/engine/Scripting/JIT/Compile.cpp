@@ -1,138 +1,16 @@
 #include <cstring>
-#include <future>
-#include <memory>
-#include <queue>
-#include <thread>
-#include <mutex>
-#include <condition_variable>
-#include <functional>
 #include <unordered_map>
 #include <spdlog/spdlog.h>
 
 #include "HeadJIT.hpp"
 #include "HeadJITUnusable.hpp"
+#include "LoadWorker.hpp"
 
 using namespace Engine::Scripting::Internal::Unusable;
 using namespace Engine::Scripting::Internal;
 
-
-class ModuleThread {
-private:
-    std::thread worker;
-
-    std::mutex mutex;
-    std::mutex joinMutex;
-    std::condition_variable cv;
-
-    std::queue<std::function<void()>> commands;
-
-    std::thread::id workerId{};
-
-    bool running = true;
-
-    bool isWorkerThread() {
-        std::lock_guard<std::mutex> lock(mutex);
-        return std::this_thread::get_id() == workerId;
-    }
-
-    void run() {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            workerId = std::this_thread::get_id();
-        }
-
-        while (true) {
-            std::function<void()> command;
-
-            {
-                std::unique_lock<std::mutex> lock(mutex);
-
-                cv.wait(lock, [&] {
-                    return !commands.empty() || !running;
-                });
-
-                if (!running && commands.empty())
-                    return;
-
-                command = std::move(commands.front());
-                commands.pop();
-            }
-
-            command();
-        }
-    }
-
-public:
-    ModuleThread() {
-        worker = std::thread(&ModuleThread::run, this);
-    }
-
-    void send(std::function<void()> command) {
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-
-            if (!running)
-                throw std::runtime_error("ModuleThread is stopped");
-
-            commands.push(std::move(command));
-        }
-
-        cv.notify_one();
-    }
-
-    template<typename F>
-    auto execute(F&& fn) -> std::invoke_result_t<F> {
-        using R = std::invoke_result_t<F>;
-
-        if (isWorkerThread()) {
-            return std::invoke(std::forward<F>(fn));
-        }
-
-        auto task = std::make_shared<std::packaged_task<R()>>(
-            std::forward<F>(fn)
-        );
-
-        auto future = task->get_future();
-
-        send([task] {
-            (*task)();
-        });
-
-        if constexpr (std::is_void_v<R>) {
-            future.get();
-        }
-        else {
-            return future.get();
-        }
-    }
-
-    void stop() {
-        bool onWorker;
-
-        {
-            std::lock_guard<std::mutex> lock(mutex);
-            running = false;
-            onWorker = (std::this_thread::get_id() == workerId);
-        }
-
-        cv.notify_all();
-
-        if (onWorker)
-            return;
-
-        std::lock_guard<std::mutex> lock(joinMutex);
-
-        if (worker.joinable())
-            worker.join();
-    }
-
-    ~ModuleThread() {
-        stop();
-    }
-};
-
 struct Module {
-	std::unique_ptr<ModuleThread> thread;
+	std::unique_ptr<LoadWorker> thread;
 	void *setup;
 	void *loop;
 	void *event;
@@ -151,7 +29,7 @@ long Useable::initModuleJIT(const char* path) {
 	bool ret;
 
 	Module pkg;
-	pkg.thread = std::make_unique<ModuleThread>();
+	pkg.thread = std::make_unique<LoadWorker>();
 
 	const char* ext = std::strrchr(path, '.');
 	if (ext && std::strcmp(ext, ".so") == 0) {
