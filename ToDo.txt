@@ -1,8 +1,5 @@
 ToDo List
 
-IMPORTANT DON'T FORGET
-use user level threads for modules (it's what you want it and just run them one at a time and configure stack size in yaml)
-
 IMPORTANT LIBRARIES IM GONNA GET EVENTUALLY(MAYBE)
 https://github.com/sqlite/sqlite.git
 https://github.com/assimp/assimp.git
@@ -13,14 +10,9 @@ https://github.com/lsalzman/enet.git
 
 CORE ENGINE
 Finish ABI
-make module interaction work good
 add vulkan
 fix llvm
 get working on as many platforms as possible
-change working directory to module path during module
-add a function to change working directory
-add an alternate way to call class functions using extern.
-	ex: void runModel(Model *, const char *funcname, ...);
 
 
 
