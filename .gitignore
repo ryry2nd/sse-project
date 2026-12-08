@@ -6,4 +6,5 @@ build
 .ignoreme/
 .ccache
 .cache
+.continue
 __pycache__
