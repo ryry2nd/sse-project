@@ -23,7 +23,7 @@ To compile on Windows you just have to install WSL and use the -os windows flag 
 All build time configuration will be in cmake format.
 
 ### Scripting
-To do scripting I suggest you just copy the example module and rewrite it. To compile you have to put in a CMakeLists.txt file in the base of the module. Then all you have to do is put your cpp file in src.<br>
+To do scripting I suggest you look at my example modules to see how everything else works. To compile you have to put in a CMakeLists.txt file in the base of the module and fill it out like it says in the examples. Then all you have to do is put your cpp file in src.<br>
 This is an example of how my module system works and how to interact with the engine core.
 ```
 #include <iostream>
