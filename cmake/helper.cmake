@@ -87,14 +87,159 @@ endfunction()
 
 
 
+# Creates a CMake-managed LLVM bitcode library.
+#
+# Usage:
+# add_llvm_bitcode_library(MyLibrary
+#     SOURCES source1.cpp source2.cpp
+#     INCLUDE_DIRECTORIES ...
+#     COMPILE_DEFINITIONS ...
+#     COMPILE_OPTIONS ...
+#     OUTPUT_DIR ...
+#     OUTPUT_NAME ...
+# )
+function(add_llvm_bitcode_library TARGET_NAME)
+
+    cmake_parse_arguments(PARSE_ARGV 1 BC
+        ""
+        "OUTPUT_DIR;OUTPUT_NAME"
+        "SOURCES;INCLUDE_DIRECTORIES;COMPILE_DEFINITIONS;COMPILE_OPTIONS;DEPENDENCIES"
+    )
+
+    if(NOT BC_SOURCES)
+        message(FATAL_ERROR
+            "add_llvm_bitcode_library: No sources provided for ${TARGET_NAME}"
+        )
+    endif()
+
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        message(FATAL_ERROR
+            "LLVM bitcode compilation requires Clang."
+        )
+    endif()
+
+    # Find the matching llvm-link.
+    if(NOT LLVM_LINK_EXECUTABLE)
+        string(REGEX MATCH "^[0-9]+" LLVM_MAJOR
+            "${CMAKE_CXX_COMPILER_VERSION}"
+        )
+
+        find_program(LLVM_LINK_EXECUTABLE
+            NAMES llvm-link-${LLVM_MAJOR} llvm-link
+            REQUIRED
+        )
+    endif()
+
+    if(NOT BC_OUTPUT_DIR)
+        set(BC_OUTPUT_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+    endif()
+
+    if(NOT IS_ABSOLUTE "${BC_OUTPUT_DIR}")
+        get_filename_component(BC_OUTPUT_DIR
+            "${BC_OUTPUT_DIR}"
+            ABSOLUTE
+            BASE_DIR "${CMAKE_CURRENT_BINARY_DIR}"
+        )
+    endif()
+
+    if(NOT BC_OUTPUT_NAME)
+        set(BC_OUTPUT_NAME "${TARGET_NAME}")
+    endif()
+
+    file(MAKE_DIRECTORY "${BC_OUTPUT_DIR}")
+
+    # CMake compiles each source using its normal compiler pipeline.
+    set(OBJECT_TARGET "${TARGET_NAME}_objects")
+
+    add_library(${OBJECT_TARGET} OBJECT
+        ${BC_SOURCES}
+    )
+
+    target_compile_features(${OBJECT_TARGET} PRIVATE
+        cxx_std_20
+    )
+
+    target_compile_options(${OBJECT_TARGET} PRIVATE
+        -emit-llvm
+        ${BC_COMPILE_OPTIONS}
+    )
+
+	if(MODULE_LINK_LIBRARIES)
+		target_link_libraries(${OBJECT_TARGET} PRIVATE
+			${MODULE_LINK_LIBRARIES}
+		)
+	endif()
+
+    if(BC_INCLUDE_DIRECTORIES)
+        target_include_directories(${OBJECT_TARGET} PRIVATE
+            ${BC_INCLUDE_DIRECTORIES}
+        )
+    endif()
+
+    if(BC_COMPILE_DEFINITIONS)
+        target_compile_definitions(${OBJECT_TARGET} PRIVATE
+            ${BC_COMPILE_DEFINITIONS}
+        )
+    endif()
+
+    if(BC_DEPENDENCIES)
+        add_dependencies(${OBJECT_TARGET} ${BC_DEPENDENCIES})
+    endif()
+
+    # Determine output format.
+    if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+        set(MODULE_FILE "${BC_OUTPUT_DIR}/${BC_OUTPUT_NAME}.ll")
+        set(LLVM_LINK_FLAGS -S)
+    else()
+        set(MODULE_FILE "${BC_OUTPUT_DIR}/${BC_OUTPUT_NAME}.bc")
+        set(LLVM_LINK_FLAGS)
+    endif()
+
+    # Combine CMake's generated LLVM object files.
+    add_custom_command(
+        OUTPUT "${MODULE_FILE}"
+
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${BC_OUTPUT_DIR}"
+
+        COMMAND "${LLVM_LINK_EXECUTABLE}"
+            ${LLVM_LINK_FLAGS}
+            "$<TARGET_OBJECTS:${OBJECT_TARGET}>"
+            -o "${MODULE_FILE}"
+
+        DEPENDS
+            "$<TARGET_OBJECTS:${OBJECT_TARGET}>"
+
+        COMMAND_EXPAND_LISTS
+        VERBATIM
+    )
+
+    # Expose a normal CMake build target.
+    add_custom_target(${TARGET_NAME} ALL
+        DEPENDS "${MODULE_FILE}"
+    )
+
+    add_dependencies(${TARGET_NAME} ${OBJECT_TARGET})
+
+    set(${TARGET_NAME}_BITCODE_FILE
+        "${MODULE_FILE}"
+        PARENT_SCOPE
+    )
+
+endfunction()
+
+
+
 function(compile_module)
-    set(oneValueArgs MAKE_SO)
-    set(multiValueArgs)
-    set(options)
 
-    cmake_parse_arguments(ARG "${options}" "${oneValueArgs}" "${multiValueArgs}" ${ARGN})
+    # Parse named arguments.
+    cmake_parse_arguments(PARSE_ARGV 0 ARG
+        ""
+        "MAKE_SO"
+        ""
+    )
 
-	# Export executable symbols so LLVM ORC can resolve host globals.
+    # Export executable symbols for LLVM ORC.
     get_property(LOCAL_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
 
     foreach(TARGET_NAME IN LISTS LOCAL_TARGETS)
@@ -107,176 +252,163 @@ function(compile_module)
         endif()
     endforeach()
 
+    # Collect module sources.
     file(GLOB CPP_SOURCES CONFIGURE_DEPENDS
         "${MODULE}/src/*.cpp"
     )
 
-    set(ALL_ITEMS
-        "-I${CMAKE_BINARY_DIR}/include/Engine"
-        "-I${CMAKE_BINARY_DIR}/include/Rendering"
-        "-I${glm_SOURCE_DIR}"
-        "-I${sdl_SOURCE_DIR}/include"
-        "-I${MODULE}/include"
-        "-I${CMAKE_SOURCE_DIR}/src/modules/std/include"
+    if(NOT CPP_SOURCES)
+        message(FATAL_ERROR "No C++ sources found in ${MODULE}/src")
+    endif()
+
+    # Module include directories.
+    set(MODULE_INCLUDE_DIRS
+        "${CMAKE_BINARY_DIR}/include/Engine"
+        "${CMAKE_BINARY_DIR}/include/Rendering"
+        "${glm_SOURCE_DIR}"
+        "${sdl_SOURCE_DIR}/include"
+        "${MODULE}/include"
+        "${CMAKE_SOURCE_DIR}/src/modules/std/include"
     )
 
-    get_module_deps(OUT_VAR DEPS MODULE_FILE "${MODULE}/config.txt")
+    # Resolve module dependencies.
+    get_module_deps(
+        OUT_VAR DEPS
+        MODULE_FILE "${MODULE}/config.txt"
+    )
 
     foreach(dep IN LISTS DEPS)
         if(NOT "${dep}" STREQUAL "")
-            list(APPEND ALL_ITEMS "-I${dep}/include")
+            list(APPEND MODULE_INCLUDE_DIRS "${dep}/include")
         endif()
     endforeach()
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-        set(TARGET -target ${CMAKE_CXX_COMPILER_TARGET})
+    # Module-specific definitions.
+    set(MODULE_DEFINITIONS
+        "$<$<CONFIG:Debug>:DEBUG>"
+    )
+
+    # Header-copy dependency, if available.
+    set(MODULE_DEPENDENCIES)
+
+    if(TARGET copy_src_headers)
+        list(APPEND MODULE_DEPENDENCIES copy_src_headers)
     endif()
+
+    # --------------------------------------------------
+    # Normal shared library compilation.
+    # --------------------------------------------------
 
     if(SSE_MINIMAL OR ARG_MAKE_SO)
 
-        if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-            set(MODULE_FILE ${MODULE_OUT_DIR}/module.dll)
-        else()
-            set(MODULE_FILE ${MODULE_OUT_DIR}/module.so)
-        endif()
-
-        if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            set(MODULE_FLAGS -shared -Oz -fPIC -fdata-sections -ffunction-sections)
-        elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
-            set(MODULE_FLAGS -shared -fPIC -DDEBUG -O0 -g3 -fno-omit-frame-pointer)
-        endif()
-
-        add_custom_command(
-            OUTPUT ${MODULE_FILE}
-            COMMAND ${CMAKE_CXX_COMPILER_LAUNCHER} ${CMAKE_CXX_COMPILER}
-                -std=c++20
-                ${MODULE_FLAGS}
-                ${ALL_ITEMS}
-                ${CPP_SOURCES}
-                ${TARGET}
-                -o ${MODULE_FILE}
-
-            DEPENDS
-                ${CPP_SOURCES}
-                copy_src_headers
+        add_library(${MODULE_NAME}_build SHARED
+            ${CPP_SOURCES}
         )
+
+        target_compile_features(${MODULE_NAME}_build PRIVATE
+            cxx_std_20
+        )
+
+        target_include_directories(${MODULE_NAME}_build PRIVATE
+            ${MODULE_INCLUDE_DIRS}
+        )
+
+        target_compile_definitions(${MODULE_NAME}_build PRIVATE
+            ${MODULE_DEFINITIONS}
+        )
+
+        # Only module-specific compiler options.
+        if(CMAKE_BUILD_TYPE STREQUAL "Release")
+            target_compile_options(${MODULE_NAME}_build PRIVATE
+                -Oz
+                -fdata-sections
+                -ffunction-sections
+            )
+
+        elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            target_compile_options(${MODULE_NAME}_build PRIVATE
+                -O0
+                -g3
+                -fno-omit-frame-pointer
+            )
+        endif()
+
+        set_target_properties(${MODULE_NAME}_build PROPERTIES
+            PREFIX ""
+            OUTPUT_NAME "module"
+
+            LIBRARY_OUTPUT_DIRECTORY "${MODULE_OUT_DIR}"
+            RUNTIME_OUTPUT_DIRECTORY "${MODULE_OUT_DIR}"
+            ARCHIVE_OUTPUT_DIRECTORY "${MODULE_OUT_DIR}"
+        )
+
+        if(MODULE_DEPENDENCIES)
+            add_dependencies(${MODULE_NAME}_build
+                ${MODULE_DEPENDENCIES}
+            )
+        endif()
+
+    # --------------------------------------------------
+    # LLVM bitcode compilation.
+    # --------------------------------------------------
 
     else()
 
-        string(REGEX MATCH "^[0-9]+" LLVM_MAJOR
-            "${CMAKE_CXX_COMPILER_VERSION}"
-        )
-
-        find_program(LLVM_LINK_EXECUTABLE
-            NAMES llvm-link-${LLVM_MAJOR} llvm-link
-            REQUIRED
-        )
+        set(MODULE_COMPILE_OPTIONS)
 
         if(CMAKE_BUILD_TYPE STREQUAL "Release")
-            set(MODULE_FILE ${MODULE_OUT_DIR}/module.bc)
-            set(MODULE_FLAGS -O3 -fdata-sections -ffunction-sections)
-            set(LLVM_LINK_FLAGS)
-        elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
-            set(MODULE_FILE ${MODULE_OUT_DIR}/module.ll)
-            set(MODULE_FLAGS -DDEBUG -O0 -g3 -fno-omit-frame-pointer)
-            set(LLVM_LINK_FLAGS -S)
-        endif()
-
-        set(LLVM_IR_FILES "")
-
-        set(LLVM_DIR "${CMAKE_CURRENT_BINARY_DIR}/llvm")
-        file(MAKE_DIRECTORY "${LLVM_DIR}")
-
-        foreach(FILE IN LISTS CPP_SOURCES)
-
-            string(MD5 SOURCE_HASH "${FILE}")
-            set(IR_FILE "${LLVM_DIR}/${SOURCE_HASH}.bc")
-
-            list(APPEND LLVM_IR_FILES "${IR_FILE}")
-
-            add_custom_command(
-                OUTPUT ${IR_FILE}
-
-                COMMAND ${CMAKE_CXX_COMPILER_LAUNCHER}
-                    ${CMAKE_CXX_COMPILER}
-                    -std=c++20
-                    -emit-llvm
-                    -c
-                    ${MODULE_FLAGS}
-                    ${ALL_ITEMS}
-                    ${TARGET}
-                    ${FILE}
-                    -o ${IR_FILE}
-
-                DEPENDS
-                    ${FILE}
-                    copy_src_headers
-
-                VERBATIM
+            list(APPEND MODULE_COMPILE_OPTIONS
+                -O3
+                -fdata-sections
+                -ffunction-sections
             )
 
-        endforeach()
+        elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
+            list(APPEND MODULE_COMPILE_OPTIONS
+                -O0
+                -g3
+                -fno-omit-frame-pointer
+            )
+        endif()
 
-        add_custom_command(
-            OUTPUT ${MODULE_FILE}
+        add_llvm_bitcode_library(${MODULE_NAME}_build
 
-            COMMAND ${LLVM_LINK_EXECUTABLE}
-                ${LLVM_LINK_FLAGS}
-                ${LLVM_IR_FILES}
-                -o ${MODULE_FILE}
+            SOURCES
+                ${CPP_SOURCES}
 
-            DEPENDS
-                ${LLVM_IR_FILES}
-                copy_src_headers
+            OUTPUT_DIR
+                "${MODULE_OUT_DIR}"
 
-            VERBATIM
+            OUTPUT_NAME
+                "module"
+
+            INCLUDE_DIRECTORIES
+                ${MODULE_INCLUDE_DIRS}
+
+            COMPILE_DEFINITIONS
+                ${MODULE_DEFINITIONS}
+
+            COMPILE_OPTIONS
+                ${MODULE_COMPILE_OPTIONS}
+
+            DEPENDENCIES
+                ${MODULE_DEPENDENCIES}
         )
 
     endif()
 
-    add_custom_target(${MODULE_NAME}_build
-        DEPENDS ${MODULE_FILE}
-    )
+    # --------------------------------------------------
+    # Common module build target.
+    # --------------------------------------------------
 
-    add_dependencies(${MODULE_NAME}_build copy_src_headers)
+    add_custom_target(${MODULE_NAME}_target ALL)
 
-    add_custom_target(${MODULE_NAME}_target ALL
-        DEPENDS ${MODULE_NAME}_build
-    )
-
-    string(JOIN " " MODULE_FLAGS_STR ${MODULE_FLAGS})
-    string(JOIN " " ALL_ITEMS_STR ${ALL_ITEMS})
-
-    set(CC_ENTRIES "")
-
-    foreach(FILE IN LISTS CPP_SOURCES)
-
-        string(JOIN " " CC_ENTRY
-            "{"
-            "\"directory\":\"${CMAKE_SOURCE_DIR}\","
-            "\"file\":\"${FILE}\","
-            "\"command\":\"${CMAKE_CXX_COMPILER} -std=c++20 ${MODULE_FLAGS_STR} ${ALL_ITEMS_STR} ${TARGET} -DMODULE_PATH=\\\"${MOD_PATH}\\\" ${FILE} -o ${MODULE_FILE}\""
-            "}"
-        )
-
-        list(APPEND CC_ENTRIES "${CC_ENTRY}")
-
-    endforeach()
-
-    string(JOIN "," CC_JSON ${CC_ENTRIES})
-
-    file(WRITE
-        ${CMAKE_BINARY_DIR}/compile_commands_${MODULE_NAME}.json
-        "[${CC_JSON}]"
-    )
-
-    merge_compile_commands(
-        ${CMAKE_BINARY_DIR}/compile_commands.json
-        ${CMAKE_BINARY_DIR}/compile_commands_${MODULE_NAME}.json
-        ${CMAKE_BINARY_DIR}/compile_commands.json
+    add_dependencies(${MODULE_NAME}_target
+        ${MODULE_NAME}_build
     )
 
 endfunction()
+
 
 function(copy_assets)
 	if(EXISTS "${MODULE}/assets")

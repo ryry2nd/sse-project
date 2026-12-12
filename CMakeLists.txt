@@ -153,6 +153,8 @@ foreach(MODULE IN LISTS MODULE_ORDER)
 		COMMENT "---- Copying config ----"
 	)
 
+	set(MODULE_LINK_LIBRARIES "")
+
 	if (EXISTS "${MODULE}/CMakeLists.txt")
 	add_subdirectory(${MODULE})
 	endif()
