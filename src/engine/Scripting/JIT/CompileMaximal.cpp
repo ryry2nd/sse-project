@@ -194,6 +194,8 @@ public:
 	}
 
 	void *getFunction(const std::string& name) {
+		if (!m_jit || !m_defined.contains(name))
+			return nullptr;
 		auto symbol = m_jit->lookup(name);
 		if (!symbol) {
 			logAllUnhandledErrors(symbol.takeError(), errs());

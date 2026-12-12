@@ -350,12 +350,13 @@ extern "C" {
 	void ScriptingRunEvent() {
 		SDL_Event e;
 		while (SDL_PollEvent(&e)) {
+			Event rete;
+			ConvertEvent(e, rete);
+
 			for (auto &pkg : pkgs) {
 				try {
 					SCOPE("Scripting::Modules::Event");
 					currpkg = pkg.id;
-					Event rete;
-					ConvertEvent(e, rete);
 					eventJIT(pkg.llvmLocation, &rete);
 				}
 				catch (const std::exception& e) {

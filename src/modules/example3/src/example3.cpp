@@ -3,7 +3,6 @@
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <string>
-#include <random>
 
 #include <SDL3/SDL_events.h>
 
@@ -12,7 +11,8 @@
 #include <MathTest.hpp>
 #include <FooTest.hpp>
 #include <Object.hpp>
-#include <SuperFloat.hpp>
+#include "CustomMath.hpp"
+#include "BigObjects.hpp"
 
 using namespace Engine;
 using namespace Engine::Rendering;
@@ -21,6 +21,7 @@ using namespace Engine::Logging;
 using namespace Engine::Input;
 
 using namespace ObjectSpace;
+using namespace BigObjects;
 
 namespace Ex3 {
 std::string MODULE_PATH_PARENT;
@@ -37,50 +38,27 @@ Engine::Rendering::Window *win = nullptr;
 Engine::Rendering::FrameBuffer *fbo = nullptr;
 Engine::Rendering::Font *font = nullptr;
 
-static Object debugMat;
 static Object fboMat;
 static Object fpsMat;
 
-static CameraStruct cam;
-static Buff *camBuff;
+static Camera cam;
 
-glm::vec3 camPos;
-glm::vec3 camRot;
+static Shader *bigShader;
+static Image *bigImage;
+static Mesh *bigMesh;
 
-#define SPEED 10.0f
-#define SPRINT 100.0f
+std::vector<std::unique_ptr<BigObjects::Singularity>> bigObjects;
 
-#include <boost/multiprecision/cpp_int.hpp>
+const static Bigint SPEED = 10.0f;
+static Bigint sprint = 100.0f;
 
 
 void setup3() {
+	sprint = 100.0f;
 	win->setMode(Window::WindowMode::WindowedMouseMode);
-	camPos = glm::vec3(0.0f, 0.0f, 3.0f);
-	camRot = glm::vec3(0.0f, 0.0f, 0.0f);
 
-	cam.proj = cameraGetProj(res);
-	cam.view = cameraGetView(camPos, camRot);
-
-	auto test = boost::multiprecision::cpp_int(2);
-
-	test <<= 1000;
-
-	info("The cpp int is {}", test.str());
-
-
-	Shader *debugVectorShader = createShader((MODULE_PATH_PARENT + "/shaders/debugVector").c_str());
 	Shader *tex2dShader = createShader((MODULE_PATH_PARENT + "/shaders/tex2d").c_str());
 
-	std::vector<Vert> vertsflat;
-	std::vector<Ind> indsflat;
-
-	camBuff = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(CameraStruct), &cam);
-
-	debugMat.mat[0].shader = debugVectorShader;
-	debugMat.mat[0].meshType = InternalParams::MeshTypes::Lines;
-	debugMat.mat[0].idxCount = 6;
-	debugMat.mat[0].ubo[0] = camBuff;
-	debugMat.mesh[0] = nullptr;
 
 	std::vector<Vert> vertsfbo;
 	std::vector<Ind> indsfbo;
@@ -105,6 +83,61 @@ void setup3() {
 	fboMat.mat[0].images[0] = fbo->getColorImage();
 	fboMat.mat[0].settings |= Material::EnableClear;
 	fboMat.mesh[0] = fboMesh;
+
+	glm::mat4 fpsMpv = fboMPV(res, {0, res.y - 100, 0.5}, {100, 100});
+	Buff *fpsBuff = createBuff(Rendering::Buff::Type::Uniform, Rendering::Buff::Frequency::Dynamic, sizeof(glm::mat4), &fpsMpv);
+	Image *fpsimg = createImage(ImageSettings::tex());
+	fpsMat.mat[0].shader = tex2dShader;
+	fpsMat.mat[0].ubo[0] = fpsBuff;
+	fpsMat.mat[0].images[0] = fpsimg;
+	fpsMat.mat[0].settings |= Material::EnableClear;
+	fpsMat.mesh[0] = flatMesh;
+
+	bigShader = createShader((MODULE_PATH + "/shaders/bigObject").c_str());
+	bigImage = createImage((MODULE_PATH + "/assets/images/bigImage.png").c_str());
+	bigMesh = createMesh(Objects::cubeVertices, Objects::vertCount, Objects::cubeIndices, Objects::indexCount);
+	cam = Camera();
+
+	Bigint pos = Bigint::getHoweverManyDigits(0);
+	cam.position.x += pos;
+	cam.position.z -= Bigint(10);
+	cam.rotation.y += 180;
+
+	std::unique_ptr<BigObjects::Singularity> tmp;
+
+	tmp = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+	tmp->position.x += pos;
+	bigObjects.push_back(std::move(tmp));
+
+	tmp = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+	tmp->position.x -= Bigint(10);
+	tmp->position.x += pos;
+	bigObjects.push_back(std::move(tmp));
+
+	tmp = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+	tmp->position.x += Bigint(10);
+	tmp->position.x += pos;
+	bigObjects.push_back(std::move(tmp));
+
+	tmp = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+	tmp->position.x -= Bigint("150000000000");
+	tmp->position.x += pos;
+	std::get<2>(tmp->meshes[0]) = glm::vec3(1392700000.0f);
+	bigObjects.push_back(std::move(tmp));
+
+	tmp = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+	tmp->position.y -= Bigint("6378000");
+	tmp->position.x += pos;
+	std::get<2>(tmp->meshes[0]) = glm::vec3(12742000.0f);
+	bigObjects.push_back(std::move(tmp));
+
+	int size = 11;
+	for (int i = 0; i < size; i++) {
+		auto lineObject = std::make_unique<BigObjects::Singularity>(bigMesh, bigImage, bigShader);
+		lineObject->position.z = lineObject->position.z + Bigint(10 * (i+1));
+		lineObject->position.x = lineObject->position.x + pos;
+		bigObjects.push_back(std::move(lineObject));
+	}
 }
 
 void loop3() {
@@ -113,78 +146,72 @@ void loop3() {
 	fbo->update();
 	fbo->clearBackground();
 
-	// float deltaTime = win->getDeltaTime();
+	float deltaTime = win->getDeltaTime();
 
 	// win->setBackgroundColor({117.0f / 255.0f, 201.0f / 255.0f, 241.0f / 255.0f, 1.0f});
 
-	// static auto start = RenderTarget::getCurrTime();
+	static auto start = RenderTarget::getCurrTime();
 
-	// auto end = RenderTarget::getCurrTime();
+	auto end = RenderTarget::getCurrTime();
 
-	// if (end - start > 100) {
-	// 	float fps = win->getFPS();
-	// 	Surface fpstexsurf;
-	// 	font->RenderText(std::format("{:.2f}", fps).c_str(), glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), &fpstexsurf);
-	// 	Image *fpsimg = fpsMat.mat[0].images[0];
-	// 	fpsimg->clearTransparent();
-	// 	fpsimg->updateImage(&fpstexsurf);
+	if (end - start > 100) {
+		float fps = win->getFPS();
+		Surface fpstexsurf;
+		font->RenderText(std::format("{:.2f}", fps).c_str(), glm::vec4(1.0f, 1.0f, 1.0f, 1.0f), &fpstexsurf);
+		Image *fpsimg = fpsMat.mat[0].images[0];
+		fpsimg->clearTransparent();
+		fpsimg->updateImage(&fpstexsurf);
 
-	// 	#define fpsScale 40
-	// 	glm::mat4 fpsMpv = fboMPV(res, {0, res.y - fpsScale, 0.5}, {(fpsimg->getWidth() / fpsimg->getHeight()) * fpsScale, fpsScale});
-	// 	fpsMat.mat[0].ubo[0]->write(0, sizeof(glm::mat4), &fpsMpv);
+		#define fpsScale 40
+		glm::mat4 fpsMpv = fboMPV(res, {0, res.y - fpsScale, 0.5}, {(fpsimg->getWidth() / fpsimg->getHeight()) * fpsScale, fpsScale});
+		fpsMat.mat[0].ubo[0]->write(0, sizeof(glm::mat4), &fpsMpv);
 
-	// 	start = RenderTarget::getCurrTime();
-	// }
+		start = RenderTarget::getCurrTime();
+	}
 
 
-	// int numKeys;
-	// const bool *keystates = Rendering::Window::getKeystates(numKeys);
+	int numKeys;
+	const bool *keystates = Rendering::Window::getKeystates(numKeys);
 
-	// float speed;
-	// if (keystates[SDL_SCANCODE_LSHIFT]) {
-	// 	speed = SPRINT;
-	// }
-	// else {
-	// 	speed = SPEED;
-	// }
+	Bigint speed;
+	if (keystates[SDL_SCANCODE_LSHIFT]) {
+		speed = sprint;
+	}
+	else {
+		speed = SPEED;
+	}
 
-	// // movement
-	// if (keystates[SDL_SCANCODE_W])
-	// {
-	// 	camPos += -(getForwardVector(camRot) * deltaTime * speed);
-	// }
-	// if (keystates[SDL_SCANCODE_S])
-	// {
-	// 	camPos += (getForwardVector(camRot) * deltaTime * speed);
-	// }
+	// movement
+	BigVec3 forward = BigVec3(cam.getForwardVector() * deltaTime) * speed;
+	BigVec3 right   = BigVec3(cam.getRightVector() * deltaTime) * speed;
+	BigVec3 down    = BigVec3(cam.getDownVector() * deltaTime) * speed;
 
-	// if (keystates[SDL_SCANCODE_D])
-	// {
-	// 	camPos += -(getRightVector(camRot) * deltaTime * speed);
-	// }
-	// if (keystates[SDL_SCANCODE_A])
-	// {
-	// 	camPos += (getRightVector(camRot) * deltaTime * speed);
-	// }
+	if (keystates[SDL_SCANCODE_W])
+		cam.position -= forward;
 
-	// if (keystates[SDL_SCANCODE_SPACE])
-	// {
-	// 	camPos += (getDownVector(camRot) * deltaTime * speed);
-	// }
-	// if (keystates[SDL_SCANCODE_LCTRL])
-	// {
-	// 	camPos += -(getDownVector(camRot) * deltaTime * speed);
-	// }
+	if (keystates[SDL_SCANCODE_S])
+		cam.position += forward;
 
-	// cam.view = cameraGetView(camPos, camRot);
-	// camBuff->write(0, sizeof(CameraStruct), &cam);
+	if (keystates[SDL_SCANCODE_D])
+		cam.position -= right;
 
-	debugMat.draw(fbo);
-	// for (Chunk & c : chunks) {
-	// 	c.draw(fbo);
-	// }
+	if (keystates[SDL_SCANCODE_A])
+		cam.position += right;
+
+	if (keystates[SDL_SCANCODE_SPACE])
+		cam.position += down;
+
+	if (keystates[SDL_SCANCODE_LCTRL])
+		cam.position -= down;
+
+	for (auto & c : bigObjects) {
+		c->Update(win);
+	}
+	for (auto & c : bigObjects) {
+		c->Draw(fbo, cam);
+	}
 	fboMat.draw(win);
-	// fpsMat.draw(win);
+	fpsMat.draw(win);
 	win->swapBuffer();
 }
 
@@ -197,16 +224,22 @@ void event3(Event *event) {
 			Module::runFunction<void>("com.ryan.example", exitModule);
 			return;
 		}
+		if (key == SDLK_Z)
+			sprint *= 10;
+		if (key == SDLK_X)
+			sprint /= 10;
 	}
-	// if (type == EventType::MouseMove)
-	// 	rotateCamera(dt, &camRot, {event->mouse.xrel, event->mouse.yrel}, 0.1f);
+	if (type == EventType::MouseMove)
+		cam.rotateCamera({event->mouse.xrel, event->mouse.yrel}, dt);
 }
 
 void shutdown3() {
-	// removeBuff(camBuff);
-	// debugMat.clear();
-	// fboMat.clear();
-	// fpsMat.clear();
+	fboMat.clear();
+	bigObjects.clear();
+	removeShader(bigShader);
+	removeImage(bigImage);
+	removeMesh(bigMesh);
+	fpsMat.clear();
 }
 
 extern "C" void setup() {

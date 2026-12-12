@@ -1,11 +1,11 @@
 #pragma once
 
 #include <cmath>
+#include <stdexcept>
 #include <string>
 #include <sstream>
 #include <glm/glm.hpp>
 #include <boost/multiprecision/cpp_int.hpp>
-#include <spdlog/spdlog.h>
 
 #define DIGITS 5
 #define SCALE 100000
@@ -114,7 +114,7 @@ struct Bigint
 
 	inline Bigint operator/(const Bigint &other) const
 	{
-		if (other == 0) {spdlog::error("divide by zero error"); return Bigint();};
+		if (other == 0) {throw std::domain_error("divide by zero error");}
 		Bigint result;
 		result.value = (value * SCALE) / other.value;
 		return result;
@@ -124,6 +124,20 @@ struct Bigint
 	{
 		Bigint result;
 		result.value = value << other;
+		return result;
+	}
+
+	inline Bigint operator>>(const size_t &other) const
+	{
+		Bigint result;
+		result.value = value >> other;
+		return result;
+	}
+
+	inline Bigint operator-() const
+	{
+		Bigint result;
+		result.value = -value;
 		return result;
 	}
 
@@ -142,11 +156,21 @@ struct Bigint
 		*this = *this * other;
 	}
 
-	void operator/=(const Bigint &other) noexcept
+	void operator/=(const Bigint &other)
 	{
-		if (other == 0) {spdlog::error("divide by zero error"); return;};
+		if (other == 0) {throw std::domain_error("divide by zero error");}
 
 		*this = *this / other;
+	}
+
+	void operator>>=(const size_t &other) noexcept
+	{
+		*this = *this >> other;
+	}
+
+	void operator<<=(const size_t &other) noexcept
+	{
+		*this = *this << other;
 	}
 
 	inline bool isZero() const noexcept
@@ -206,6 +230,10 @@ struct Bigint
 		return result;
 	}
 
+	inline std::string str() const {
+		return toString();
+	}
+
 	inline Bigint getAbs() const noexcept
 	{
 		Bigint ret;
@@ -230,8 +258,7 @@ struct Bigint
 	Bigint sqrt() const
 	{
 		if (value < 0) {
-			spdlog::error("Square root of negative number");
-			return Bigint(0);
+			throw std::domain_error("Square root of negative number");
 		}
 
 		if (value == 0)
@@ -379,6 +406,15 @@ public:
 		result.x = std::move(x / other);
 		result.y = std::move(y / other);
 		result.z = std::move(z / other);
+		return result;
+	}
+
+	inline BigVec3 operator-() const
+	{
+		BigVec3 result;
+		result.x = -result.x;
+		result.z = -result.y;
+		result.z = -result.z;
 		return result;
 	}
 

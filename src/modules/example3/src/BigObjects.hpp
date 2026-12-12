@@ -1,9 +1,11 @@
 #pragma once
 
 #include "CustomMath.hpp"
-#include <engine/Rendering/Rendering.hpp>
+#include <engine/Engine.hpp>
 #include <glm/glm.hpp>
 #include <vector>
+
+using namespace Engine;
 
 namespace BigObjects
 {
@@ -40,9 +42,9 @@ namespace BigObjects
 		// takes the cameras rotation into account
 		glm::mat4 getViewMatrix() const;
 		// do the thing with the projection, but like pass in near and far
-		glm::mat4 getProjectionMatrix() const;
+		glm::mat4 getProjectionMatrix(glm::vec2 res) const;
 		// does all of them projections but in 2d
-		glm::mat4 getProjectionMatrix2d() const;
+		glm::mat4 getProjectionMatrix2d(glm::vec2 res) const;
 		// it gets the vector right in front
 		glm::vec3 getForwardVector() const;
 		// it gets the vector to the right
@@ -52,7 +54,7 @@ namespace BigObjects
 		// converts the regular position into the local position relative to the camera
 		BigVec3 convertToLocal(const BigVec3 &otherPosition) const;
 		// rotates the camera by the event motion
-		void rotateCamera(glm::vec2 motion);
+		void rotateCamera(glm::vec2 motion, float deltaTime);
 		// the two clip distances
 		float near = NEAR;
 		float far = FAR;
@@ -62,51 +64,32 @@ namespace BigObjects
 		glm::mat4 getRotationMatrix() const;
 	};
 
-	inline Camera globalCamera;
-
 	struct Drawable
 	{
-		void setupObject();
-		~Drawable();
-		static void UpdateAllObjects();
-		static void DrawAllObjects();
-
-	protected:
-		virtual void Draw() = 0;
-		virtual void Update(const float &deltaTime) = 0;
-
-	private:
-		static std::vector<Drawable *> drawables;
+		virtual void Draw(Rendering::RenderTarget *, Camera &) = 0;
+		virtual void Update(Rendering::RenderTarget *) = 0;
 	};
 
 	class Singularity : public Drawable, public BaseObject
 	{
 	public:
 		// run before you setup any object
-		Singularity() {}
-		Singularity(Rendering::Mesh *mesh);
+		Singularity(Rendering::Mesh *, Rendering::Image *, Rendering::Shader *);
 		~Singularity();
 
-	protected:
-		// the list of meshes
-		std::vector<Rendering::Mesh *> meshes;
+		// pos, rot, scale, mesh
+		std::vector<std::tuple<glm::vec3, glm::vec3, glm::vec3, Rendering::Mesh *>> meshes;
 
-		virtual void appendUpdate(const float &deltaTime);
-		BigVec3 tempLocalPosition;
+		Rendering::DrawParams pms;
 
-		void Update(const float &deltaTime) override;
-		void Draw();
+		void Update(Rendering::RenderTarget *) override;
+		void Draw(Rendering::RenderTarget *win, Camera &) override;
 
 	private:
 		Bigint calculateInverseSquareLaw(const BigVec3 &subtractedPos, const Bigint &intensity) const;
 		Bigint calculateDistanceSquared(const BigVec3 &subtractedPos) const;
-		Bigint distanceSquared;
-		void renderMesh();
-
-		BigVec3 localSize;
 
 		const static Bigint near;
 		const static Bigint far;
-		static bool disableBrightness;
 	};
 }

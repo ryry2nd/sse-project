@@ -9,15 +9,13 @@ glm::mat4 Camera::getViewMatrix() const
 	return glm::inverse(getRotationMatrix()); // camera is at origin; only rotation matters
 }
 
-glm::mat4 Camera::getProjectionMatrix() const
+glm::mat4 Camera::getProjectionMatrix(glm::vec2 res) const
 {
-	const glm::vec2 &res = Rendering::Window::res;
 	return glm::perspective(glm::radians(fov), res.x / res.y, near, far);
 }
 
-glm::mat4 Camera::getProjectionMatrix2d() const
+glm::mat4 Camera::getProjectionMatrix2d(glm::vec2 res) const
 {
-	const glm::vec2 &res = Rendering::Window::res;
 	return glm::ortho(0.0f, res.x, 0.0f, res.y);
 }
 
@@ -60,9 +58,8 @@ glm::mat4 Camera::getRotationMatrix() const
 	return yawMat * pitchMat * rollMat;
 }
 
-void Camera::rotateCamera(glm::vec2 motion)
+void Camera::rotateCamera(glm::vec2 motion, float deltaTime)
 {
-	const float &deltaTime = Rendering::Window::deltaTime;
 	if (deltaTime == 0)
 	{
 		return;

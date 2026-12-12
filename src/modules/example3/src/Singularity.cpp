@@ -3,39 +3,38 @@
 using namespace BigObjects;
 using namespace Rendering;
 
-bool Singularity::disableBrightness = false;
 const Bigint Singularity::near = Bigint(0.1);
 const Bigint Singularity::far = Bigint("1000000000000000000000000000");
 
-Singularity::Singularity(Mesh *mesh)
-{
-	setupObject();
-	meshes.push_back(mesh);
+Singularity::Singularity(Mesh *mesh, Image *img, Shader *shader) {
+	meshes.push_back(std::make_tuple(glm::vec3(0), glm::vec3(0), glm::vec3(1.0f), mesh));
+	pms.shader = shader;
+	pms.images[0] = img;
+	pms.ubo[0] = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(glm::mat4), nullptr);
+	pms.ubo[1] = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(glm::mat4), nullptr);
+	pms.ubo[2] = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(glm::mat4), nullptr);
+	pms.ubo[3] = createBuff(Buff::Type::Uniform, Buff::Frequency::Dynamic, sizeof(float), nullptr);
 }
 
-Singularity::~Singularity()
-{
+Singularity::~Singularity() {
+	for (int i = 0; i < 5; i++) {
+		removeBuff(pms.ubo[i]);
+	}
 }
 
-void Singularity::appendUpdate(const float &deltaTime)
-{
+void Singularity::Update(RenderTarget *win) {
+	rotation.y += win->getDeltaTime() / 2;
 }
 
-// I just made the default update to rotate all around
-void Singularity::Update(const float &deltaTime)
-{
-	appendUpdate(deltaTime);
-}
-
-Bigint Singularity::calculateDistanceSquared(const BigVec3 &subtractedPos) const
-{
+Bigint Singularity::calculateDistanceSquared(const BigVec3 &subtractedPos) const {
 	return subtractedPos.x * subtractedPos.x +
 		   subtractedPos.y * subtractedPos.y +
 		   subtractedPos.z * subtractedPos.z;
 }
 
-void Singularity::renderMesh()
-{
+void Singularity::Draw(RenderTarget *win, Camera &cam) {
+	BigVec3 tempLocalPosition = cam.convertToLocal(getTruePos());
+	Bigint distanceSquared = calculateDistanceSquared(tempLocalPosition);
 
 	glm::vec3 newPos;
 
@@ -103,13 +102,20 @@ void Singularity::renderMesh()
 	float floatPassedNear = passedNear.toFloat();
 	float floatPassedFar = passedFar.toFloat();
 
-	Shader *shader;
-	for (Mesh *mesh : meshes)
+	for (auto &m : meshes)
 	{
+		glm::vec3 &posOffset = std::get<0>(m);
+		glm::vec3 &rotOffset = std::get<1>(m);
+		glm::vec3 &sclOffset = std::get<2>(m);
+		Mesh *mesh = std::get<3>(m);
+
 		if (check)
 		{
-			uModel = glm::translate(matrix, mesh->posOffset / floatTransform);
-			uModel = glm::scale(uModel, mesh->sizeOffset / floatTransform);
+			uModel = glm::translate(matrix, posOffset / floatTransform);
+			uModel = glm::rotate(uModel, rotOffset.x, glm::vec3(1, 0, 0));
+			uModel = glm::rotate(uModel, rotOffset.y, glm::vec3(0, 1, 0));
+			uModel = glm::rotate(uModel, rotOffset.z, glm::vec3(0, 0, 1));
+			uModel = glm::scale(uModel, sclOffset / floatTransform);
 		}
 		else
 		{
@@ -124,21 +130,15 @@ void Singularity::renderMesh()
 		{
 			mappedDepth = glm::clamp(((glm::length(glm::vec3(uModel[3])) * floatTransform - floatPassedNear) / (floatPassedFar - floatPassedNear)) * (clampedFar - clampedNear) + clampedNear, clampedNear, clampedFar);
 		}
-		shader = mesh->shader;
 
-		shader->SetShader();
-		shader->setUniform("u_fullBright", disableBrightness);
-		shader->setUniform("uView", BigObjects::globalCamera.getViewMatrix());
-		shader->setUniform("uProjection", BigObjects::globalCamera.getProjectionMatrix());
-		shader->setUniform("uModel", uModel);
-		shader->setUniform("depth", mappedDepth);
-		mesh->Draw();
+		auto uView = cam.getViewMatrix();
+		auto uProj = cam.getProjectionMatrix(win->getRes());
+
+		pms.ubo[0]->write(0, sizeof(glm::mat4), &uModel);
+		pms.ubo[1]->write(0, sizeof(glm::mat4), &uView);
+		pms.ubo[2]->write(0, sizeof(glm::mat4), &uProj);
+		pms.ubo[3]->write(0, sizeof(float), &mappedDepth);
+
+		draw(win, mesh, &pms);
 	}
-}
-
-void Singularity::Draw()
-{
-	tempLocalPosition = BigObjects::globalCamera.convertToLocal(getTruePos());
-	distanceSquared = calculateDistanceSquared(tempLocalPosition);
-	renderMesh();
 }

@@ -100,13 +100,13 @@ void Useable::eventJIT(long id, void *e) {
 	if (it == mods.end()) return;
 
 	void *p = it->second.event;
-	it->second.thread->execute([&]{
-		if (p && e) {
+	if (e && p) {
+		it->second.thread->execute([&]{
 			FuncPointerP func = reinterpret_cast<FuncPointerP>(p);
 
 			func(e);
-		}
-	});
+		});
+	}
 }
 
 void Useable::shutdownJIT(long id) {

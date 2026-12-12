@@ -181,12 +181,11 @@ extern "C" {
 			if (type == EventType::KeyDown)
 			{
 				auto key = event->key;
-				// todo this is a problem. triggers unintentionally only on llvm after module exit
-				// if (key == SDLK_ESCAPE) {
-				// 	Engine::shutdown();
-				// 	return;
-				// }
-				if (key == SDLK_1) {
+				if (key == SDLK_ESCAPE) {
+					Engine::shutdown();
+					return;
+				}
+				else if (key == SDLK_1) {
 					current = 1;
 					setupExample();
 					return;
