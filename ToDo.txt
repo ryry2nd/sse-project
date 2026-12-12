@@ -18,15 +18,12 @@ get working on as many platforms as possible
 
 MODULE SYSTEM
 
-add bigints
-	make bigints have floating precision
 add objects
 add sqlite module
 add default assets
 add networking
 add filehelpers for models
 add module version checker
-add threading
 add error model
 add 2d logic module
 make a physics engine
@@ -37,8 +34,6 @@ CLEANUP
 
 update readme
 documentation
-do a full git rebase (suck in the belly fat and don't remove history)
-
 
 
 Engine segment architecture
