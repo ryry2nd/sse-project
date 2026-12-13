@@ -348,6 +348,12 @@ function(compile_module)
             )
         endif()
 
+		if(MODULE_LINK_LIBRARIES)
+			target_link_libraries(${MODULE_NAME}_build PRIVATE
+				${MODULE_LINK_LIBRARIES}
+			)
+		endif()
+
     # --------------------------------------------------
     # LLVM bitcode compilation.
     # --------------------------------------------------
