@@ -1,56 +1,7 @@
-file(GLOB SCRIPTING_HEADERS
-    CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Scripting/*.hpp
-)
-
-file(GLOB RENDERING_HEADERS
-    CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Rendering/*.hpp
-)
-
-
-file(GLOB MODULE_STD_HEADERS
-    CONFIGURE_DEPENDS
-    ${CMAKE_CURRENT_SOURCE_DIR}/Scripting/Standard/*.hpp
-)
-
-set(HEADER_STAMP ${CMAKE_BINARY_DIR}/include/.headers_ok)
-
-add_custom_command(
-    OUTPUT ${HEADER_STAMP}
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/include
-
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/include/Rendering/engine/Rendering
-    COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_BINARY_DIR}/include/Engine/engine
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${RENDERING_HEADERS}
-        ${CMAKE_BINARY_DIR}/include/Rendering/engine/Rendering
-
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-        ${MODULE_STD_HEADERS}
-        ${CMAKE_BINARY_DIR}/include/Engine/engine
-
-    COMMAND ${CMAKE_COMMAND} -E touch ${HEADER_STAMP}
-
-    DEPENDS
-        ${MATH_HEADERS}
-        ${BIG_OBJECT_HEADERS}
-        ${RENDERING_HEADERS}
-        ${SCRIPTING_HEADERS}
-        ${MODULE_STD_HEADERS}
-
-    COMMENT "---- Copying headers ----"
-)
-
-add_custom_target(copy_src_headers DEPENDS ${HEADER_STAMP})
-
-
 #Rendering Section
 file(GLOB rendering_SOURCES "Rendering/*.cpp")
 
 add_library(RenderingBase SHARED ${rendering_SOURCES})
-add_dependencies(RenderingBase copy_src_headers)
 target_include_directories(RenderingBase PUBLIC
 	${CMAKE_BINARY_DIR}/include/Rendering
 )
@@ -74,7 +25,6 @@ file(GLOB scriptingJIT_SOURCES "Scripting/JIT/*.cpp")
 file(GLOB scripting_SOURCES "Scripting/*.cpp")
 
 add_library(Scripting SHARED ${scriptingJIT_SOURCES} ${scripting_SOURCES})
-add_dependencies(Scripting copy_src_headers)
 
 set_target_properties(Scripting PROPERTIES
 	RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"

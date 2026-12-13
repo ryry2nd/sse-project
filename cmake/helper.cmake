@@ -203,6 +203,78 @@ function(add_llvm_bitcode_library TARGET_NAME)
 endfunction()
 
 
+function(_sse_vfs_quote INPUT OUT_VAR)
+    set(_value "${INPUT}")
+    string(REPLACE "\\" "\\\\" _value "${_value}")
+    string(REPLACE "\"" "\\\"" _value "${_value}")
+    set(${OUT_VAR} "\"${_value}\"" PARENT_SCOPE)
+endfunction()
+
+
+function(_sse_vfs_contents REAL_DIR OUT_VAR)
+    file(GLOB _entries LIST_DIRECTORIES TRUE "${REAL_DIR}/*")
+    set(_contents "")
+
+    foreach(_entry IN LISTS _entries)
+        get_filename_component(_name "${_entry}" NAME)
+        _sse_vfs_quote("${_name}" _name_yaml)
+
+        if(IS_DIRECTORY "${_entry}")
+            # Do not expose Rendering/api or any nested api directory.
+            if(_name STREQUAL "api" OR _name STREQUAL "apis")
+				continue()
+			endif()
+
+            _sse_vfs_contents("${_entry}" _child_contents)
+
+            if(NOT "${_child_contents}" STREQUAL "")
+                string(APPEND _contents
+                    "{ 'type': 'directory', "
+                    "'name': ${_name_yaml}, "
+                    "'contents': [ ${_child_contents} ] },\n"
+                )
+            endif()
+        else()
+            file(TO_CMAKE_PATH "${_entry}" _external_path)
+            _sse_vfs_quote("${_external_path}" _external_yaml)
+
+            string(APPEND _contents
+                "{ 'type': 'file', "
+                "'name': ${_name_yaml}, "
+                "'external-contents': ${_external_yaml} },\n"
+            )
+        endif()
+    endforeach()
+
+    set(${OUT_VAR} "${_contents}" PARENT_SCOPE)
+endfunction()
+
+
+function(_sse_apply_vfs_to_directory DIR)
+    get_property(_targets DIRECTORY "${DIR}" PROPERTY BUILDSYSTEM_TARGETS)
+
+    foreach(_target IN LISTS _targets)
+        get_target_property(_type "${_target}" TYPE)
+
+        if(_type MATCHES "^(EXECUTABLE|STATIC_LIBRARY|SHARED_LIBRARY|MODULE_LIBRARY|OBJECT_LIBRARY)$")
+            target_include_directories(${_target} PRIVATE
+                "${ENGINE_VFS_INCLUDE_DIR}"
+            )
+
+            target_compile_options(${_target} PRIVATE
+                "-ivfsoverlay"
+                "${ENGINE_VFS_OVERLAY}"
+            )
+        endif()
+    endforeach()
+
+    get_property(_subdirs DIRECTORY "${DIR}" PROPERTY SUBDIRECTORIES)
+
+    foreach(_subdir IN LISTS _subdirs)
+        _sse_apply_vfs_to_directory("${_subdir}")
+    endforeach()
+endfunction()
+
 
 function(compile_module)
     # Parse named arguments.
@@ -211,6 +283,58 @@ function(compile_module)
         "MAKE_SO"
         ""
     )
+
+	set(ENGINE_VFS_INCLUDE_DIR "${CMAKE_BINARY_DIR}/sse-vfs/include")
+	set(ENGINE_VFS_OVERLAY "${CMAKE_BINARY_DIR}/sse-engine-vfs.yaml")
+
+	set(ENGINE_RENDERING_DIR "${CMAKE_SOURCE_DIR}/src/engine/Rendering")
+
+	if(NOT IS_DIRECTORY "${ENGINE_RENDERING_DIR}")
+		message(FATAL_ERROR "Engine Rendering directory not found: ${ENGINE_RENDERING_DIR}")
+	endif()
+
+	_sse_vfs_contents("${ENGINE_RENDERING_DIR}" ENGINE_RENDERING_CONTENTS)
+
+	file(TO_CMAKE_PATH "${ENGINE_VFS_INCLUDE_DIR}" ENGINE_VFS_INCLUDE_PATH)
+	_sse_vfs_quote("${ENGINE_VFS_INCLUDE_PATH}" ENGINE_VFS_INCLUDE_YAML)
+
+	get_property(_vfs_applied GLOBAL PROPERTY SSE_ENGINE_VFS_APPLIED)
+
+    if(NOT _vfs_applied)
+        _sse_apply_vfs_to_directory(
+            "${CMAKE_SOURCE_DIR}/src/engine"
+        )
+
+        set_property(GLOBAL PROPERTY SSE_ENGINE_VFS_APPLIED TRUE)
+    endif()
+
+	file(WRITE "${ENGINE_VFS_OVERLAY}"
+	"{
+		'version': 0,
+		'case-sensitive': 'true',
+		'roots': [
+			{
+				'type': 'directory',
+				'name': ${ENGINE_VFS_INCLUDE_YAML},
+				'contents': [
+					{
+						'type': 'directory',
+						'name': 'engine',
+						'contents': [
+							{
+								'type': 'directory',
+								'name': 'Rendering',
+								'contents': [
+									${ENGINE_RENDERING_CONTENTS}
+								]
+							}
+						]
+					}
+				]
+			}
+		]
+	}
+	")
 
     # Export executable symbols for LLVM ORC.
     get_property(LOCAL_TARGETS DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
@@ -236,9 +360,9 @@ function(compile_module)
 
     # Module include directories.
     set(MODULE_INCLUDE_DIRS
-        "${CMAKE_BINARY_DIR}/include/Engine"
-        "${CMAKE_BINARY_DIR}/include/Rendering"
+		"${CMAKE_SOURCE_DIR}/src/engine/Scripting/Standard"
         "${MODULE}/include"
+		"${ENGINE_VFS_INCLUDE_DIR}"
     )
 
     # Resolve module dependencies.
@@ -286,6 +410,17 @@ function(compile_module)
         target_compile_definitions(${MODULE_NAME}_build PRIVATE
             ${MODULE_DEFINITIONS}
         )
+
+		if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+			message(FATAL_ERROR
+				"The filtered engine include tree uses a Clang VFS overlay. "
+				"Use Clang to compile shared modules."
+			)
+		endif()
+
+		target_compile_options(${MODULE_NAME}_build PRIVATE
+			-ivfsoverlay "${ENGINE_VFS_OVERLAY}"
+		)
 
         # Only module-specific compiler options.
         if(CMAKE_BUILD_TYPE STREQUAL "Release")
@@ -346,6 +481,10 @@ function(compile_module)
                 -fno-omit-frame-pointer
             )
         endif()
+
+        list(APPEND MODULE_COMPILE_OPTIONS
+			-ivfsoverlay "${ENGINE_VFS_OVERLAY}"
+		)
 
         add_llvm_bitcode_library(${MODULE_NAME}_build
 
