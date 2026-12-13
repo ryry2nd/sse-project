@@ -56,6 +56,10 @@ function(compile_executable EXE_NAME)
     target_link_options(${MODULE_NAME}_exe PRIVATE
         -fsanitize=address
     )
+
+	set_target_properties(${MODULE_NAME}_exe PROPERTIES
+		ENABLE_EXPORTS ON
+	)
 	endif()
 endfunction()
 

@@ -12,6 +12,12 @@ set(LLVM_COMPONENTS
     X86AsmParser
 )
 
+if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+    list(APPEND LLVM_COMPONENTS OrcDebugging)
+	list(APPEND LLVM_COMPONENTS OrcTargetProcess)
+	list(APPEND LLVM_COMPONENTS JITLink)
+endif()
+
 if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
     # include(FetchContent)
 
@@ -38,8 +44,8 @@ if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
     #     ${llvm_src_BINARY_DIR}/include
     # )
 else()
-    find_package(LLVM 20.1 REQUIRED CONFIG)
-    llvm_map_components_to_libnames(LLVM_LIBS ${LLVM_COMPONENTS})
+	find_package(LLVM 20.1 REQUIRED CONFIG)
+	llvm_map_components_to_libnames(LLVM_LIBS ${LLVM_COMPONENTS})
 endif()
 
 # ---- zstd ----

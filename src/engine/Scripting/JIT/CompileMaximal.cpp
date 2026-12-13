@@ -23,6 +23,21 @@ void *Unusable::getFunctionJITMax(const char *funcname) {return nullptr;}
 #include <llvm/Support/SourceMgr.h>
 #include <llvm/Support/TargetSelect.h>
 
+#ifdef DEBUG
+#include <llvm/ExecutionEngine/Orc/Debugging/DebuggerSupport.h>
+#include <llvm/ExecutionEngine/Orc/TargetProcess/JITLoaderGDB.h>
+#include <llvm/ExecutionEngine/Orc/TargetProcess/RegisterEHFrames.h>
+#include <llvm/Support/Compiler.h>
+#include <llvm/Support/raw_ostream.h>
+
+LLVM_ATTRIBUTE_USED void linkOrcDebugComponents() {
+    llvm::errs() << (void *)&llvm_orc_registerEHFrameSectionWrapper
+                 << (void *)&llvm_orc_deregisterEHFrameSectionWrapper
+                 << (void *)&llvm_orc_registerJITLoaderGDBWrapper
+                 << (void *)&llvm_orc_registerJITLoaderGDBAllocAction;
+}
+#endif
+
 using namespace llvm;
 using namespace llvm::orc;
 
@@ -79,9 +94,20 @@ public:
 		jtmb.setRelocationModel(Reloc::PIC_);
 		jtmb.setCodeModel(CodeModel::Small);
 
-		auto jitOrErr = LLJITBuilder()
-			.setJITTargetMachineBuilder(std::move(jtmb))
-			.create();
+		LLJITBuilder builder;
+		builder.setJITTargetMachineBuilder(std::move(jtmb));
+
+	#ifdef DEBUG
+		builder.setPrePlatformSetup([](LLJIT &jit) -> Error {
+			if (auto err = enableDebuggerSupport(jit)) {
+				logAllUnhandledErrors(
+					std::move(err), errs(), "[JIT] Debugger support: ");
+			}
+			return Error::success();
+		});
+	#endif
+
+		auto jitOrErr = builder.create();
 
 		if (!jitOrErr) {
 			logAllUnhandledErrors(

@@ -13,6 +13,10 @@
             "preLaunchTask": "Run build.sh",
             "openGdbConsole": true,
             "verbose": true,
+			"initCommands": [
+                "set breakpoint pending on",
+				"set step-mode on"
+            ],
             "environment": {
 				"LSAN_OPTIONS": "verbosity=1:log_threads=1"
 			}
