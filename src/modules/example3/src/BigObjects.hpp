@@ -85,11 +85,6 @@ namespace BigObjects
 		void Update(Rendering::RenderTarget *) override;
 		void Draw(Rendering::RenderTarget *win, Camera &) override;
 
-	private:
-		Bigint calculateInverseSquareLaw(const BigVec3 &subtractedPos, const Bigint &intensity) const;
-		Bigint calculateDistanceSquared(const BigVec3 &subtractedPos) const;
-
-		const static Bigint near;
-		const static Bigint far;
+		bool exceedsUniverse = false;
 	};
 }

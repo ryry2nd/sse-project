@@ -286,14 +286,25 @@ struct Bigint
 	// uuhhh, this is for fun, in case i want to make things a googl meters apart, put whatever number here, see what happens, its pritty cool
 	static Bigint getHoweverManyDigits(size_t numZeros)
 	{
-		if (numZeros == 0)
+		Bigint result(1);
+		Bigint base(10);
+
+		while (numZeros > 0)
 		{
-			return Bigint();
+			if (numZeros & 1)
+				result *= base;
+
+			base *= base;
+			numZeros >>= 1;
 		}
 
-		return Bigint(1) << numZeros;
+		return result;
 	};
 };
+
+inline Bigint bigAbs(Bigint b) {
+	return (b < 0) ? -b : b;
+}
 
 class BigVec3
 {
