@@ -94,10 +94,10 @@ void Singularity::Draw(RenderTarget *win, Camera &cam) {
 	float mappedDepth;
 	float floatTransform = transform.toFloat();
 
-	glm::mat4 uModel;
+	if (std::isinf(floatTransform) || floatTransform < 0.0001f)
+		return;
 
-	bool isInf = std::isinf(floatTransform);
-	bool check = floatTransform != 0 && !isInf;
+	glm::mat4 uModel;
 
 	float floatPassedNear = passedNear.toFloat();
 	float floatPassedFar = passedFar.toFloat();
@@ -109,27 +109,13 @@ void Singularity::Draw(RenderTarget *win, Camera &cam) {
 		glm::vec3 &sclOffset = std::get<2>(m);
 		Mesh *mesh = std::get<3>(m);
 
-		if (check)
-		{
-			uModel = glm::translate(matrix, posOffset / floatTransform);
-			uModel = glm::rotate(uModel, rotOffset.x, glm::vec3(1, 0, 0));
-			uModel = glm::rotate(uModel, rotOffset.y, glm::vec3(0, 1, 0));
-			uModel = glm::rotate(uModel, rotOffset.z, glm::vec3(0, 0, 1));
-			uModel = glm::scale(uModel, sclOffset / floatTransform);
-		}
-		else
-		{
-			uModel = matrix;
-		}
+		uModel = glm::translate(matrix, posOffset / floatTransform);
+		uModel = glm::rotate(uModel, rotOffset.x, glm::vec3(1, 0, 0));
+		uModel = glm::rotate(uModel, rotOffset.y, glm::vec3(0, 1, 0));
+		uModel = glm::rotate(uModel, rotOffset.z, glm::vec3(0, 0, 1));
+		uModel = glm::scale(uModel, sclOffset / floatTransform);
 
-		if (isInf)
-		{
-			mappedDepth = glm::clamp(((Bigint(glm::length(glm::vec3(uModel[3]))) * transform - passedNear) / (passedFar - passedNear)).toFloat() * (clampedFar - clampedNear) + clampedNear, clampedNear, clampedFar);
-		}
-		else
-		{
-			mappedDepth = glm::clamp(((glm::length(glm::vec3(uModel[3])) * floatTransform - floatPassedNear) / (floatPassedFar - floatPassedNear)) * (clampedFar - clampedNear) + clampedNear, clampedNear, clampedFar);
-		}
+		mappedDepth = glm::clamp(((glm::length(glm::vec3(uModel[3])) * floatTransform - floatPassedNear) / (floatPassedFar - floatPassedNear)) * (clampedFar - clampedNear) + clampedNear, clampedNear, clampedFar);
 
 		auto uView = cam.getViewMatrix();
 		auto uProj = cam.getProjectionMatrix(win->getRes());
