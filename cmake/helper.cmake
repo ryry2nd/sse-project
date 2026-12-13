@@ -526,16 +526,86 @@ endfunction()
 
 
 function(copy_assets)
-	if(EXISTS "${MODULE}/assets")
-	add_custom_target(copy_assets_target_${MODULE_NAME} ALL
-		COMMAND ${CMAKE_COMMAND} -E make_directory
-			"${MODULE_OUT_DIR}/assets"
-		COMMAND ${CMAKE_COMMAND} -E copy_directory
-			${MODULE}/assets
-			${MODULE_OUT_DIR}/assets
-		COMMENT "---- Copying assets ----"
-	)
-	endif()
+
+    set(ASSET_SOURCE "${MODULE}/assets")
+    set(ASSET_OUTPUT "${MODULE_OUT_DIR}/assets")
+    set(ASSET_STAMP "${MODULE_OUT_DIR}/assets.stamp")
+
+    if(NOT IS_DIRECTORY "${ASSET_SOURCE}")
+        return()
+    endif()
+
+    # --------------------------------------------------
+    # Track all asset files and directory structure
+    # --------------------------------------------------
+
+    file(GLOB_RECURSE ASSET_FILES
+        CONFIGURE_DEPENDS
+        LIST_DIRECTORIES false
+        "${ASSET_SOURCE}/*"
+    )
+
+    # --------------------------------------------------
+    # Create a stable manifest.
+    # This detects added and removed files.
+    # --------------------------------------------------
+
+    set(ASSET_MANIFEST
+        "${CMAKE_CURRENT_BINARY_DIR}/${MODULE_NAME}.assets.manifest"
+    )
+
+    string(JOIN "\n" ASSET_MANIFEST_CONTENT ${ASSET_FILES})
+
+    set(ASSET_MANIFEST_INPUT
+        "${CMAKE_CURRENT_BINARY_DIR}/${MODULE_NAME}.assets.manifest.in"
+    )
+
+    file(WRITE "${ASSET_MANIFEST_INPUT}"
+        "${ASSET_MANIFEST_CONTENT}"
+    )
+
+    configure_file(
+        "${ASSET_MANIFEST_INPUT}"
+        "${ASSET_MANIFEST}"
+        COPYONLY
+    )
+
+    # --------------------------------------------------
+    # Incremental asset synchronization
+    # --------------------------------------------------
+
+    add_custom_command(
+        OUTPUT "${ASSET_STAMP}"
+
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${MODULE_OUT_DIR}"
+
+        COMMAND ${CMAKE_COMMAND} -E remove_directory
+            "${ASSET_OUTPUT}"
+
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "${ASSET_OUTPUT}"
+
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${ASSET_SOURCE}"
+            "${ASSET_OUTPUT}"
+
+        COMMAND ${CMAKE_COMMAND} -E touch
+            "${ASSET_STAMP}"
+
+        DEPENDS
+            ${ASSET_FILES}
+            "${ASSET_MANIFEST}"
+
+        COMMENT "Synchronizing ${MODULE_NAME} assets"
+
+        VERBATIM
+    )
+
+    add_custom_target(copy_assets_target_${MODULE_NAME} ALL
+        DEPENDS "${ASSET_STAMP}"
+    )
+
 endfunction()
 
 

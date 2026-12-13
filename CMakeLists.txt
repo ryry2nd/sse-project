@@ -97,11 +97,6 @@ endif()
 # Add subdirectories
 add_subdirectory(src/engine)
 
-add_custom_target(delete_cache ALL
-	COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}/cache"
-	COMMENT "---- Deleting cache folder recursively ----"
-)
-
 #compile modules
 file(GLOB MODULE_DIRS LIST_DIRECTORIES true
     "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*"
@@ -129,32 +124,43 @@ foreach(MODULE IN LISTS MODULE_ORDER)
 	set(COMPILE_SHADERS ON)
 
 	execute_process(
-        COMMAND python3
-            ${CMAKE_SOURCE_DIR}/cmake/parse.py
-            ${MODULE}
-			id
-        OUTPUT_VARIABLE RAW_OUT
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
+		COMMAND python3
+			"${CMAKE_SOURCE_DIR}/cmake/parse.py"
+			"${MODULE}"
+			all
+		OUTPUT_VARIABLE PARSED_CONFIG
+		OUTPUT_STRIP_TRAILING_WHITESPACE
+		COMMAND_ERROR_IS_FATAL ANY
+	)
 
-	set(MOD_ID "${RAW_OUT}")
+	string(REPLACE "\t" ";" PARSED_CONFIG "${PARSED_CONFIG}")
 
-	execute_process(
-        COMMAND python3
-            ${CMAKE_SOURCE_DIR}/cmake/parse.py
-            ${MODULE}
-			version
-        OUTPUT_VARIABLE RAW_OUT
-        OUTPUT_STRIP_TRAILING_WHITESPACE
-    )
+	list(GET PARSED_CONFIG 0 MOD_ID)
+	list(GET PARSED_CONFIG 1 MOD_VERSION)
+	list(GET PARSED_CONFIG 2 MOD_SHORT_NAME)
+	list(GET PARSED_CONFIG 3 MOD_DEPS)
 
-	set(MOD_VERSION "${RAW_OUT}")
+	set(CONFIG_OUTPUT "${MODULE_OUT_DIR}/config.txt")
+
+	add_custom_command(
+		OUTPUT "${CONFIG_OUTPUT}"
+
+		COMMAND ${CMAKE_COMMAND} -E make_directory
+			"${MODULE_OUT_DIR}"
+
+		COMMAND ${CMAKE_COMMAND} -E copy_if_different
+			"${MODULE}/config.txt"
+			"${CONFIG_OUTPUT}"
+
+		DEPENDS "${MODULE}/config.txt"
+
+		COMMENT "Copying ${MODULE_NAME} config"
+
+		VERBATIM
+	)
 
 	add_custom_target(conf_copy_${MODULE_NAME} ALL
-		COMMAND ${CMAKE_COMMAND} -E copy_if_different
-			${MODULE}/config.txt
-			${MODULE_OUT_DIR}/config.txt
-		COMMENT "---- Copying config ----"
+		DEPENDS "${CONFIG_OUTPUT}"
 	)
 
 	set(MODULE_LINK_LIBRARIES glm::glm SDL3::SDL3)
