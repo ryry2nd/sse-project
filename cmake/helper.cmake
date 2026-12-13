@@ -540,107 +540,217 @@ endfunction()
 
 
 function(compile_shaders)
-	set(ALL_ITEMS "")
+    if(NOT IS_DIRECTORY "${MODULE}/shaders")
+        return()
+    endif()
+
+    # --------------------------------------------------
+    # Slang compiler
+    # --------------------------------------------------
 
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-        set(SLANGC_CMD "wine" "${slang_SOURCE_DIR}/${SLANGC_BIN}")
+        set(SLANGC_CMD
+            "wine"
+            "${slang_SOURCE_DIR}/${SLANGC_BIN}"
+        )
     else()
-        set(SLANGC_CMD "${slang_SOURCE_DIR}/${SLANGC_BIN}")
+        set(SLANGC_CMD
+            "${slang_SOURCE_DIR}/${SLANGC_BIN}"
+        )
     endif()
 
-    if(EXISTS "${MODULE}/shaders")
-        file(GLOB SLANG_SHADERS
-            "${MODULE}/shaders/*.slang"
+    set(SLANGC_EXECUTABLE "${slang_SOURCE_DIR}/${SLANGC_BIN}")
+
+    # --------------------------------------------------
+    # Find shader sources
+    # --------------------------------------------------
+
+    file(GLOB SLANG_SHADERS CONFIGURE_DEPENDS
+        "${MODULE}/shaders/*.slang"
+    )
+
+    list(FILTER SLANG_SHADERS EXCLUDE REGEX "/\\.[^/]*$")
+
+    # --------------------------------------------------
+    # Shader include directories
+    # --------------------------------------------------
+
+    set(SLANG_INCLUDE_ARGS
+        "-I${MODULE}/shaders_include"
+    )
+
+    get_module_deps(
+        OUT_VAR DEPS
+        MODULE_FILE "${MODULE}/config.txt"
+    )
+
+    foreach(dep IN LISTS DEPS)
+        if(NOT "${dep}" STREQUAL "")
+            list(APPEND SLANG_INCLUDE_ARGS
+                "-I${dep}/shaders_include"
+            )
+        endif()
+    endforeach()
+
+    # --------------------------------------------------
+    # Track shader include files
+    # --------------------------------------------------
+
+    set(SHADER_INCLUDES)
+
+    if(IS_DIRECTORY "${MODULE}/shaders_include")
+        file(GLOB_RECURSE MODULE_SHADER_INCLUDES CONFIGURE_DEPENDS
+            "${MODULE}/shaders_include/*"
         )
 
-        list(FILTER SLANG_SHADERS EXCLUDE REGEX "/\\.[^/]*$")
+        list(APPEND SHADER_INCLUDES ${MODULE_SHADER_INCLUDES})
+    endif()
 
-        add_custom_target(compile_slang_shaders_${MODULE_NAME} ALL
-            COMMAND ${CMAKE_COMMAND} -E make_directory
-                "${MODULE_OUT_DIR}/shaders/gl"
-        )
+    foreach(dep IN LISTS DEPS)
+        if(IS_DIRECTORY "${dep}/shaders_include")
+            file(GLOB_RECURSE DEP_SHADER_INCLUDES CONFIGURE_DEPENDS
+                "${dep}/shaders_include/*"
+            )
 
-		list(APPEND ALL_ITEMS "-I${MODULE}/shaders_include")
+            list(APPEND SHADER_INCLUDES ${DEP_SHADER_INCLUDES})
+        endif()
+    endforeach()
 
-		get_module_deps(OUT_VAR DEPS MODULE_FILE "${MODULE}/config.txt")
+    list(REMOVE_DUPLICATES SHADER_INCLUDES)
 
-		foreach(dep IN LISTS DEPS)
-			if(NOT "${dep}" STREQUAL "")
-				list(APPEND ALL_ITEMS "-I${dep}/shaders_include")
-			endif()
-		endforeach()
+    # --------------------------------------------------
+    # Compile shader stages independently
+    # --------------------------------------------------
 
-        foreach(SHADER IN LISTS SLANG_SHADERS)
-            get_filename_component(NAME "${SHADER}" NAME_WE)
-            file(READ "${SHADER}" SHADER_SOURCE)
+    set(SHADER_OUTPUTS)
 
-            set(HAS_ENTRY_POINT FALSE)
+    foreach(SHADER IN LISTS SLANG_SHADERS)
 
-            # Compile vertex stage if vertMain exists.
-            if(SHADER_SOURCE MATCHES "(^|[^A-Za-z0-9_])vertMain[ \t\r\n]*\\(")
-                set(HAS_ENTRY_POINT TRUE)
+        get_filename_component(NAME "${SHADER}" NAME_WE)
 
-                add_custom_command(
-                    TARGET compile_slang_shaders_${MODULE_NAME}
-                    POST_BUILD
-                    COMMAND ${SLANGC_CMD}
-                        "${SHADER}"
-						${ALL_ITEMS}
-                        -O3 -line-directive-mode none -matrix-layout-column-major
-                        -target spirv -stage vertex
-                        -DGL
-                        -entry vertMain
-                        -o "${MODULE_OUT_DIR}/shaders/gl/${NAME}.vert.spv"
-                    COMMENT "Compiling ${NAME} vertex shader"
-                    VERBATIM
-                )
+        file(READ "${SHADER}" SHADER_SOURCE)
+
+        set(STAGES)
+
+        if(SHADER_SOURCE MATCHES
+            "(^|[^A-Za-z0-9_])vertMain[ \t\r\n]*\\(")
+            list(APPEND STAGES vertex)
+        endif()
+
+        if(SHADER_SOURCE MATCHES
+            "(^|[^A-Za-z0-9_])fragMain[ \t\r\n]*\\(")
+            list(APPEND STAGES fragment)
+        endif()
+
+        if(SHADER_SOURCE MATCHES
+            "(^|[^A-Za-z0-9_])computeMain[ \t\r\n]*\\(")
+            list(APPEND STAGES compute)
+        endif()
+
+        if(NOT STAGES)
+            message(WARNING
+                "No recognized shader entry point found in ${SHADER}"
+            )
+            continue()
+        endif()
+
+        foreach(STAGE IN LISTS STAGES)
+
+            if(STAGE STREQUAL "vertex")
+                set(ENTRY vertMain)
+                set(EXT vert)
+            elseif(STAGE STREQUAL "fragment")
+                set(ENTRY fragMain)
+                set(EXT frag)
+            elseif(STAGE STREQUAL "compute")
+                set(ENTRY computeMain)
+                set(EXT comp)
             endif()
 
-            # Compile fragment stage if fragMain exists.
-            if(SHADER_SOURCE MATCHES "(^|[^A-Za-z0-9_])fragMain[ \t\r\n]*\\(")
-                set(HAS_ENTRY_POINT TRUE)
+            set(OUTPUT
+                "${MODULE_OUT_DIR}/shaders/gl/${NAME}.${EXT}.spv"
+            )
 
-                add_custom_command(
-                    TARGET compile_slang_shaders_${MODULE_NAME}
-                    POST_BUILD
-                    COMMAND ${SLANGC_CMD}
-                        "${SHADER}"
-						${ALL_ITEMS}
-                        -O3 -line-directive-mode none -matrix-layout-column-major
-                        -target spirv -stage fragment
-                        -DGL
-                        -entry fragMain
-                        -o "${MODULE_OUT_DIR}/shaders/gl/${NAME}.frag.spv"
-                    COMMENT "Compiling ${NAME} fragment shader"
-                    VERBATIM
-                )
-            endif()
+            set(CONFIG_FILE "${OUTPUT}.config")
 
-            # Compile compute stage if computeMain exists.
-            if(SHADER_SOURCE MATCHES "(^|[^A-Za-z0-9_])computeMain[ \t\r\n]*\\(")
-                set(HAS_ENTRY_POINT TRUE)
+            # --------------------------------------------------
+            # Track compiler arguments
+            # --------------------------------------------------
 
-                add_custom_command(
-                    TARGET compile_slang_shaders_${MODULE_NAME}
-                    POST_BUILD
-                    COMMAND ${SLANGC_CMD}
-                        "${SHADER}"
-						${ALL_ITEMS}
-                        -O3 -line-directive-mode none -matrix-layout-column-major
-                        -target spirv -stage compute
-                        -DGL
-                        -entry computeMain
-                        -o "${MODULE_OUT_DIR}/shaders/gl/${NAME}.comp.spv"
-                    COMMENT "Compiling ${NAME} compute shader"
-                    VERBATIM
-                )
-            endif()
+            string(JOIN "\n" CONFIG_CONTENT
+                "${SLANGC_EXECUTABLE}"
+                "${STAGE}"
+                "${ENTRY}"
+                "-O3"
+                "-target spirv"
+                "-DGL"
+                "-line-directive-mode none"
+                "-matrix-layout-column-major"
+                ${SLANG_INCLUDE_ARGS}
+            )
 
-            if(NOT HAS_ENTRY_POINT)
-                message(WARNING
-                    "No recognized shader entry point found in ${SHADER}"
-                )
-            endif()
+            file(CONFIGURE
+                OUTPUT "${CONFIG_FILE}"
+                CONTENT "${CONFIG_CONTENT}"
+                @ONLY
+            )
+
+            # --------------------------------------------------
+            # Incremental shader compilation
+            # --------------------------------------------------
+
+            add_custom_command(
+                OUTPUT "${OUTPUT}"
+
+                COMMAND ${CMAKE_COMMAND} -E make_directory
+                    "${MODULE_OUT_DIR}/shaders/gl"
+
+                COMMAND ${SLANGC_CMD}
+                    "${SHADER}"
+                    ${SLANG_INCLUDE_ARGS}
+                    -O3
+                    -line-directive-mode none
+                    -matrix-layout-column-major
+                    -target spirv
+                    -stage "${STAGE}"
+                    -DGL
+                    -entry "${ENTRY}"
+                    -o "${OUTPUT}"
+
+                DEPENDS
+                    "${SHADER}"
+                    "${SLANGC_EXECUTABLE}"
+                    "${CONFIG_FILE}"
+                    ${SHADER_INCLUDES}
+
+                COMMENT "Compiling ${NAME} ${STAGE} shader"
+
+                COMMAND_EXPAND_LISTS
+                VERBATIM
+            )
+
+            list(APPEND SHADER_OUTPUTS "${OUTPUT}")
+
         endforeach()
+    endforeach()
+
+    # --------------------------------------------------
+    # CMake-managed shader target
+    # --------------------------------------------------
+
+    set(SHADER_TARGET "${MODULE_NAME}_shaders")
+
+    if(NOT TARGET "${SHADER_TARGET}")
+        add_library("${SHADER_TARGET}" INTERFACE)
     endif()
+
+    add_custom_target(compile_slang_shaders_${MODULE_NAME} ALL
+        DEPENDS ${SHADER_OUTPUTS}
+    )
+
+    add_dependencies(
+        "${SHADER_TARGET}"
+        compile_slang_shaders_${MODULE_NAME}
+    )
+
 endfunction()

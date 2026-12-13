@@ -99,7 +99,7 @@ add_subdirectory(src/engine)
 
 add_custom_target(delete_cache ALL
 	COMMAND ${CMAKE_COMMAND} -E remove_directory "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}/cache"
-	COMMENT "---- Deleting folder recursively ----"
+	COMMENT "---- Deleting cache folder recursively ----"
 )
 
 #compile modules
