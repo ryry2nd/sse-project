@@ -27,7 +27,8 @@ target_link_libraries(
         Boost::config
 )
 
-set(MODULE_LINK_LIBRARIES
+list(APPEND MODULE_LINK_LIBRARIES
     Boost::multiprecision
-    PARENT_SCOPE
 )
+
+set(MODULE_LINK_LIBRARIES "${MODULE_LINK_LIBRARIES}" PARENT_SCOPE)

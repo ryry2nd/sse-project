@@ -1,31 +1,5 @@
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 
-function(merge_compile_commands OUTPUT_FILE)
-	set(CMD
-		${Python3_EXECUTABLE}
-		${CMAKE_SOURCE_DIR}/cmake/merge.py
-		${OUTPUT_FILE}
-	)
-
-	foreach(FILE ${ARGN})
-		if(NOT EXISTS ${FILE})
-			message(WARNING "Skipping missing compile DB: ${FILE}")
-			return()
-		endif()
-
-		list(APPEND CMD ${FILE})
-	endforeach()
-
-	execute_process(
-		COMMAND ${CMD}
-		WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-		OUTPUT_VARIABLE OUT
-	)
-
-	message(STATUS "${OUT}")
-	message(STATUS "Merged compile_commands -> ${OUTPUT_FILE}")
-endfunction()
-
 function(get_module_order OUT_VAR)
     set(oneValueArgs)
     set(multiValueArgs MODULE_FILES)
@@ -231,7 +205,6 @@ endfunction()
 
 
 function(compile_module)
-
     # Parse named arguments.
     cmake_parse_arguments(PARSE_ARGV 0 ARG
         ""
@@ -265,10 +238,7 @@ function(compile_module)
     set(MODULE_INCLUDE_DIRS
         "${CMAKE_BINARY_DIR}/include/Engine"
         "${CMAKE_BINARY_DIR}/include/Rendering"
-        "${glm_SOURCE_DIR}"
-        "${sdl_SOURCE_DIR}/include"
         "${MODULE}/include"
-        "${CMAKE_SOURCE_DIR}/src/modules/std/include"
     )
 
     # Resolve module dependencies.

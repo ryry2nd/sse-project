@@ -157,7 +157,7 @@ foreach(MODULE IN LISTS MODULE_ORDER)
 		COMMENT "---- Copying config ----"
 	)
 
-	set(MODULE_LINK_LIBRARIES "")
+	set(MODULE_LINK_LIBRARIES glm::glm SDL3::SDL3)
 
 	if (EXISTS "${MODULE}/CMakeLists.txt")
 	add_subdirectory(${MODULE})
