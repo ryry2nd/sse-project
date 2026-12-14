@@ -169,10 +169,3 @@ lines.append("")
 
 output.parent.mkdir(parents=True, exist_ok=True)
 output.write_text("\n".join(lines), encoding="utf-8")
-
-print(
-    f"Generated {len(scancodes)} scancodes, "
-    f"{len(keycodes)} keycodes, "
-    f"{len(modifiers)} modifiers, "
-    f"and {len(windows)} window flags: {output}"
-)

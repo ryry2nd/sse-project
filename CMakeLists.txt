@@ -163,7 +163,7 @@ foreach(MODULE IN LISTS MODULE_ORDER)
 		DEPENDS "${CONFIG_OUTPUT}"
 	)
 
-	set(MODULE_LINK_LIBRARIES glm::glm SDL3::SDL3 sse_keycodes)
+	set(MODULE_LINK_LIBRARIES glm::glm sse_keycodes)
 
 	if (EXISTS "${MODULE}/CMakeLists.txt")
 	add_subdirectory(${MODULE})
