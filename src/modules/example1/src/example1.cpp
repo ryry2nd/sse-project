@@ -4,8 +4,6 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <string>
 
-#include <SDL3/SDL_events.h>
-
 #include <ExApi.hpp>
 #include <Meshes.hpp>
 #include <MathTest.hpp>
@@ -335,29 +333,29 @@ void loop1() {
 	const bool *keystates = Rendering::Window::getKeystates(numKeys);
 
 	// movement
-	if (keystates[SDL_SCANCODE_W])
+	if (keystates[KEY_SCANCODE_W])
 	{
 		camPos += -(getForwardVector(camRot) * deltaTime * 10.0f);
 	}
-	if (keystates[SDL_SCANCODE_S])
+	if (keystates[KEY_SCANCODE_S])
 	{
 		camPos += (getForwardVector(camRot) * deltaTime * 10.0f);
 	}
 
-	if (keystates[SDL_SCANCODE_D])
+	if (keystates[KEY_SCANCODE_D])
 	{
 		camPos += -(getRightVector(camRot) * deltaTime * 10.0f);
 	}
-	if (keystates[SDL_SCANCODE_A])
+	if (keystates[KEY_SCANCODE_A])
 	{
 		camPos += (getRightVector(camRot) * deltaTime * 10.0f);
 	}
 
-	if (keystates[SDL_SCANCODE_SPACE])
+	if (keystates[KEY_SCANCODE_SPACE])
 	{
 		camPos += (getDownVector(camRot) * deltaTime * 10.0f);
 	}
-	if (keystates[SDL_SCANCODE_LCTRL])
+	if (keystates[KEY_SCANCODE_LCTRL])
 	{
 		camPos += -(getDownVector(camRot) * deltaTime * 10.0f);
 	}
@@ -385,7 +383,7 @@ void event1(Event *event) {
 	auto dt = win->getDeltaTime();
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
-		if (key == SDLK_ESCAPE) {
+		if (key == KEY_EVENT_ESCAPE) {
 			Module::runFunction<void>("com.ryan.example", exitModule);
 			return;
 		}

@@ -5,16 +5,11 @@
 #include <string>
 #include <random>
 
-#include <SDL3/SDL_events.h>
-
 #include <ExApi.hpp>
 #include <Meshes.hpp>
 #include <MathTest.hpp>
 #include <FooTest.hpp>
 #include <Object.hpp>
-
-#include "SDL3/SDL_scancode.h"
-#include "SDL3/SDL_stdinc.h"
 
 using namespace Engine;
 using namespace Engine::Rendering;
@@ -341,7 +336,7 @@ void loop2() {
 	const bool *keystates = Rendering::Window::getKeystates(numKeys);
 
 	float speed;
-	if (keystates[SDL_SCANCODE_LSHIFT]) {
+	if (keystates[KEY_SCANCODE_LSHIFT]) {
 		speed = SPRINT;
 	}
 	else {
@@ -349,29 +344,29 @@ void loop2() {
 	}
 
 	// movement
-	if (keystates[SDL_SCANCODE_W])
+	if (keystates[KEY_SCANCODE_W])
 	{
 		camPos += -(getForwardVector(camRot) * deltaTime * speed);
 	}
-	if (keystates[SDL_SCANCODE_S])
+	if (keystates[KEY_SCANCODE_S])
 	{
 		camPos += (getForwardVector(camRot) * deltaTime * speed);
 	}
 
-	if (keystates[SDL_SCANCODE_D])
+	if (keystates[KEY_SCANCODE_D])
 	{
 		camPos += -(getRightVector(camRot) * deltaTime * speed);
 	}
-	if (keystates[SDL_SCANCODE_A])
+	if (keystates[KEY_SCANCODE_A])
 	{
 		camPos += (getRightVector(camRot) * deltaTime * speed);
 	}
 
-	if (keystates[SDL_SCANCODE_SPACE])
+	if (keystates[KEY_SCANCODE_SPACE])
 	{
 		camPos += (getDownVector(camRot) * deltaTime * speed);
 	}
-	if (keystates[SDL_SCANCODE_LCTRL])
+	if (keystates[KEY_SCANCODE_LCTRL])
 	{
 		camPos += -(getDownVector(camRot) * deltaTime * speed);
 	}
@@ -393,7 +388,7 @@ void event2(Event *event) {
 	auto dt = win->getDeltaTime();
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
-		if (key == SDLK_ESCAPE) {
+		if (key == KEY_EVENT_ESCAPE) {
 			Module::runFunction<void>("com.ryan.example", exitModule);
 			return;
 		}

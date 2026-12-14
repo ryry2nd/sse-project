@@ -1,6 +1,5 @@
 #pragma once
 
-#include "SDL3/SDL_stdinc.h"
 #include "Shader.hpp"
 #include "Buff.hpp"
 #include "Image.hpp"

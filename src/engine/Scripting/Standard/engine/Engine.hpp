@@ -5,6 +5,8 @@
 #include "Module.hpp"
 #include "Rendering.hpp"
 
+#include <engine/KeyCodes.hpp>
+
 extern "C" {
 	void engineShutdown();
 }

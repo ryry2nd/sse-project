@@ -1,4 +1,3 @@
-#include <SDL3/SDL_scancode.h>
 #include "Core.hpp"
 
 namespace Engine::Input {

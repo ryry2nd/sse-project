@@ -1,7 +1,6 @@
 #include <ExApi.hpp>
 #include <engine/Engine.hpp>
 
-#include <SDL3/SDL_events.h>
 #include <Object.hpp>
 
 using namespace Engine;
@@ -115,7 +114,7 @@ extern "C" {
 		initAPI("OpenGl4.6");
 		win = createWindow(res,
 			"Game",
-			SDL_WINDOW_RESIZABLE,
+			KEY_WINDOW_RESIZABLE,
 			8,
 			Window::WindowMode::WindowedMode,
 			0);
@@ -181,21 +180,21 @@ extern "C" {
 			if (type == EventType::KeyDown)
 			{
 				auto key = event->key;
-				if (key == SDLK_ESCAPE) {
+				if (key == KEY_EVENT_ESCAPE) {
 					Engine::shutdown();
 					return;
 				}
-				else if (key == SDLK_1) {
+				else if (key == KEY_EVENT_1) {
 					current = 1;
 					setupExample();
 					return;
 				}
-				else if (key == SDLK_2) {
+				else if (key == KEY_EVENT_2) {
 					current = 2;
 					setupExample();
 					return;
 				}
-				else if (key == SDLK_3) {
+				else if (key == KEY_EVENT_3) {
 					current = 3;
 					setupExample();
 					return;

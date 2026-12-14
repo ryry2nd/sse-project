@@ -4,8 +4,6 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <string>
 
-#include <SDL3/SDL_events.h>
-
 #include <ExApi.hpp>
 #include <Meshes.hpp>
 #include <MathTest.hpp>
@@ -174,7 +172,7 @@ void loop3() {
 	const bool *keystates = Rendering::Window::getKeystates(numKeys);
 
 	Bigint speed;
-	if (keystates[SDL_SCANCODE_LSHIFT]) {
+	if (keystates[KEY_SCANCODE_LSHIFT]) {
 		speed = sprint;
 	}
 	else {
@@ -186,22 +184,22 @@ void loop3() {
 	BigVec3 right   = BigVec3(cam.getRightVector() * deltaTime) * speed;
 	BigVec3 down    = BigVec3(cam.getDownVector() * deltaTime) * speed;
 
-	if (keystates[SDL_SCANCODE_W])
+	if (keystates[KEY_SCANCODE_W])
 		cam.position -= forward;
 
-	if (keystates[SDL_SCANCODE_S])
+	if (keystates[KEY_SCANCODE_S])
 		cam.position += forward;
 
-	if (keystates[SDL_SCANCODE_D])
+	if (keystates[KEY_SCANCODE_D])
 		cam.position -= right;
 
-	if (keystates[SDL_SCANCODE_A])
+	if (keystates[KEY_SCANCODE_A])
 		cam.position += right;
 
-	if (keystates[SDL_SCANCODE_SPACE])
+	if (keystates[KEY_SCANCODE_SPACE])
 		cam.position += down;
 
-	if (keystates[SDL_SCANCODE_LCTRL])
+	if (keystates[KEY_SCANCODE_LCTRL])
 		cam.position -= down;
 
 	for (auto & c : bigObjects) {
@@ -220,13 +218,13 @@ void event3(Event *event) {
 	auto dt = win->getDeltaTime();
 	if (type == EventType::KeyDown) {
 		auto key = event->key;
-		if (key == SDLK_ESCAPE) {
+		if (key == KEY_EVENT_ESCAPE) {
 			Module::runFunction<void>("com.ryan.example", exitModule);
 			return;
 		}
-		if (key == SDLK_Z)
+		if (key == KEY_EVENT_Z)
 			sprint *= 10;
-		if (key == SDLK_X)
+		if (key == KEY_EVENT_X)
 			sprint /= 10;
 	}
 	if (type == EventType::MouseMove)

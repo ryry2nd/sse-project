@@ -526,6 +526,7 @@ function(compile_module)
         ${MODULE_NAME}_build
     )
 
+	add_dependencies(${MODULE_NAME}_build generate_keycodes)
 endfunction()
 
 

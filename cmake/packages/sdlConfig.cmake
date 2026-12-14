@@ -94,3 +94,47 @@ FetchContent_Declare(
 	GIT_TAG release-3.4.18
 )
 FetchContent_MakeAvailable(sdl)
+
+# --- GENERATED KEYCODES ---
+
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+set(KEYCODES_HEADER
+    "${CMAKE_BINARY_DIR}/include/engine/KeyCodes.hpp"
+)
+
+add_custom_command(
+    OUTPUT "${KEYCODES_HEADER}"
+
+    COMMAND "${CMAKE_COMMAND}" -E make_directory
+        "${CMAKE_BINARY_DIR}/include/engine"
+
+    COMMAND "${Python3_EXECUTABLE}"
+        "${CMAKE_SOURCE_DIR}/cmake/exportScancode.py"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_scancode.h"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_keycode.h"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_video.h"
+        "${KEYCODES_HEADER}"
+
+    DEPENDS
+        "${CMAKE_SOURCE_DIR}/cmake/exportScancode.py"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_scancode.h"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_keycode.h"
+        "${sdl_SOURCE_DIR}/include/SDL3/SDL_video.h"
+
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+    COMMENT "Generating SDL keycodes"
+    VERBATIM
+)
+
+add_custom_target(generate_keycodes
+    DEPENDS "${KEYCODES_HEADER}"
+)
+
+add_library(sse_keycodes INTERFACE)
+
+add_dependencies(sse_keycodes generate_keycodes)
+
+target_include_directories(sse_keycodes INTERFACE
+    "${CMAKE_BINARY_DIR}/include"
+)
