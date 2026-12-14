@@ -32,6 +32,10 @@ set_target_properties(Scripting PROPERTIES
 
 target_link_libraries(Scripting PRIVATE RenderingBase PUBLIC spdlog::spdlog)
 
+target_link_options(Scripting PRIVATE
+    "-Wl,--exclude-libs,ALL"
+)
+
 if (SSE_MINIMAL)
 target_compile_definitions(Scripting PRIVATE MINIMAL)
 add_custom_command(
