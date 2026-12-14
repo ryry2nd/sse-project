@@ -49,6 +49,7 @@ RUN apt install -y gcc-mingw-w64
 
 RUN apt install -y libc6-dbg
 
+RUN apt-get clean
 RUN rm -rf /var/lib/apt/lists/*
 
 # default build entry (you can override from build.sh)
