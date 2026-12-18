@@ -18,7 +18,6 @@ extern "C" {
 	void hostLogCritical(const char* str) {
 		spdlog::critical("{}", str);
 	}
-	void engineShutdown() {}
 
 	void *hostGetFunction(const char *libname, const char *funcname) {
 		using namespace Engine::Scripting::Internal::Useable;

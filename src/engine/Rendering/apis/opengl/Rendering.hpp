@@ -8,7 +8,7 @@
 #include <engine/Rendering/Rendering.hpp>
 
 #include "../internal/Scope.hpp"
-#include "Thread.hpp"
+#include "../internal/Thread.hpp"
 
 #ifdef TRACY
 #include <tracy/TracyOpenGL.hpp>

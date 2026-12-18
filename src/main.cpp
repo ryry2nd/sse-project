@@ -2,44 +2,11 @@
 #define DEFAULT_MODULE "modules/example"
 #endif
 
-static bool running = true;
+extern "C" void gameLoop(const char *);
 
-extern "C" {
-	void engineShutdown() {
-		running = false;
-	}
-	void Init();
-	void Update();
-	void Shutdown();
-	void loginit();
-
-	bool ScriptingShouldStop();
-	void ScriptingCreate(const char *path);
-	void ScriptingRunLoop();
-	void ScriptingRunEvent();
-	void ScriptingDestroy();
-
-	void deinitAPI();
-}
-
-int main(int argc, char *argv[])
+int main()
 {
-	loginit();
-	Init();
-	ScriptingCreate(DEFAULT_MODULE);
-
-	// starts running the game loop
-	running = !ScriptingShouldStop();
-
-	while (running)
-	{
-		Update();
-		ScriptingRunEvent();
-		ScriptingRunLoop();
-	}
-	ScriptingDestroy();
-	Shutdown();
-	deinitAPI();
+	gameLoop(DEFAULT_MODULE);
 	return 0;
 }
 
@@ -53,6 +20,6 @@ int WINAPI WinMain(
     int nCmdShow
 )
 {
-    return main(0, nullptr);
+    return main();
 }
 #endif
