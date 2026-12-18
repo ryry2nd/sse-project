@@ -95,6 +95,22 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(sdl)
 
+
+# Clang 20 + older MinGW intrinsic compatibility
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows"
+   AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+
+    foreach(target SDL3-shared SDL3-static)
+        if(TARGET ${target})
+            target_compile_definitions(${target} PRIVATE
+                __INTRINSIC_DEFINED___cpuidex
+            )
+        endif()
+    endforeach()
+
+endif()
+
+
 # --- GENERATED KEYCODES ---
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

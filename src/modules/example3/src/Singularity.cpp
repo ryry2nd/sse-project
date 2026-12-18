@@ -73,7 +73,7 @@ void Singularity::Draw(RenderTarget *win, Camera &cam) {
 	Bigint passedFar;
 	float clampedNear, clampedFar;
 
-	if (distanceSquared < Bigint(100000l * 100000l))
+	if (distanceSquared < Bigint(100000LL * 100000LL))
 	{
 		passedNear = Bigint(0.1);
 		passedFar = Bigint(100000);

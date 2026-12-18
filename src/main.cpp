@@ -46,6 +46,13 @@ int main(int argc, char *argv[])
 #ifdef _WIN32
 // I HATE WINDOWS, THIS IS THE OS FOR THE DEVIL, ONLY THE DEVIL MAKES THEIR OPERATING SYSTEM THIS BAD
 #include <windows.h> // EVIL EVIL EVIL, KILL ME
-extern "C" int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
-	return main(__argc, __argv);
+int WINAPI WinMain(
+    HINSTANCE hInstance,
+    HINSTANCE hPrevInstance,
+    LPSTR lpCmdLine,
+    int nCmdShow
+)
+{
+    return main(0, nullptr);
+}
 #endif

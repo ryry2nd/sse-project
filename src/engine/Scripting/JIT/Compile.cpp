@@ -5,6 +5,7 @@
 #include "HeadJIT.hpp"
 #include "HeadJITUnusable.hpp"
 #include "LoadWorker.hpp"
+#include "../../Rendering/apis/internal/Suffix.hpp"
 
 using namespace Engine::Scripting::Internal::Unusable;
 using namespace Engine::Scripting::Internal;
@@ -20,8 +21,8 @@ struct Module {
 
 std::unordered_map<long, Module> mods;
 
-using FuncPointer = void* (*)();
-using FuncPointerP = void* (*)(void *);
+using FuncPointer = void (*)();
+using FuncPointerP = void (*)(void *);
 
 long Useable::initModuleJIT(const char* path) {
 	static long currID = 0;
@@ -32,7 +33,7 @@ long Useable::initModuleJIT(const char* path) {
 	pkg.thread = std::make_unique<LoadWorker>();
 
 	const char* ext = std::strrchr(path, '.');
-	if (ext && std::strcmp(ext, ".so") == 0) {
+	if (ext && std::strcmp(ext, LIBRARY_SUFFIX) == 0) {
 		pkg.thread->execute([&] {
 			ret = initModuleJITMin(path);
 		});

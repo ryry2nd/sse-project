@@ -10,11 +10,17 @@
 #include "../internal/Scope.hpp"
 #include "Thread.hpp"
 
-#ifdef DEBUG
+#ifdef TRACY
 #include <tracy/TracyOpenGL.hpp>
 #define GPUTRACE(name) TracyGpuZone(name);
 #else
 #define GPUTRACE(name)
+#endif
+
+#ifdef _WIN32
+#define API_EXPORT __declspec(dllexport)
+#else
+#define API_EXPORT __attribute__((visibility("default")))
 #endif
 
 typedef struct SDL_GLContextState *SDL_GLContext;

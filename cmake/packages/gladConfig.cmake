@@ -21,8 +21,8 @@ set(VULKAN_PATH ${GLAD_OUT}/vulkan)
 file(MAKE_DIRECTORY ${GLAD_OUT})
 file(MAKE_DIRECTORY ${VENV_DIR})
 
-set(PIP_PATH "" CACHE STRING "the path to run pip")
-set(PYTHON_PATH "" CACHE STRING "the path to run pip")
+set(PIP_PATH "bin/pip" CACHE STRING "")
+set(PYTHON_PATH "bin/python" CACHE STRING "")
 
 set(GLAD_COMMAND "
 	${Python3_EXECUTABLE} -m venv ${VENV_DIR} && \

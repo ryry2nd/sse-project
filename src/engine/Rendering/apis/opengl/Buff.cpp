@@ -127,6 +127,6 @@ void APIBuff::copy(
     glBindBuffer(GL_COPY_WRITE_BUFFER, 0);
 } END_STATIC_THREAD
 
-extern "C" std::unique_ptr<Buff> createBuff(Buff::Type type, Buff::Frequency freq, std::size_t size, const void* data = nullptr) {
+extern "C" API_EXPORT std::unique_ptr<Buff> createBuff(Buff::Type type, Buff::Frequency freq, std::size_t size, const void* data = nullptr) {
     return std::make_unique<APIBuff>(type, freq, size, data);
 }

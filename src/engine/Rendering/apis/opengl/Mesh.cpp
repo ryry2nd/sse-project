@@ -71,6 +71,6 @@ Buff* APIMesh::indBuff()  {
     return EBO.get();
 }
 
-extern "C" std::unique_ptr<Mesh> createMesh(const Vert *vertices, const size_t vert_size, const Ind *indices, const size_t ind_size) {
+extern "C" std::unique_ptr<Mesh> API_EXPORT createMesh(const Vert *vertices, const size_t vert_size, const Ind *indices, const size_t ind_size) {
     return std::make_unique<APIMesh>(vertices, vert_size, indices, ind_size);
 }

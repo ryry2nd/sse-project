@@ -44,10 +44,13 @@ RUN apt install -y \
 	gcc-mingw-w64-x86-64 \
 	g++-mingw-w64-x86-64
 
+RUN apt install -y \
+    lld-20 \
+    binutils-mingw-w64-x86-64 \
+    mingw-w64-x86-64-dev
+
 RUN apt install -y libclang-rt-20-dev-wasm32
 RUN apt install -y gcc-mingw-w64
-
-RUN apt install -y libc6-dbg
 
 RUN apt-get clean
 RUN rm -rf /var/lib/apt/lists/*

@@ -89,7 +89,7 @@ inline GLenum convertMeshType(InternalParams::MeshTypes meshType) {
         } \
 }
 
-extern "C" void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) RUN_IN_STATIC_THREAD {
+extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) RUN_IN_STATIC_THREAD {
 	SCOPE("Rendering::OpenGl::Draw");
 	InternalParams params;
 	combineParams(params, pms, size);
@@ -206,7 +206,7 @@ extern "C" void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t s
 	}
 } END_STATIC_THREAD
 
-extern "C" void computeCall(ComputeParams *params) RUN_IN_STATIC_THREAD {
+extern "C" API_EXPORT void computeCall(ComputeParams *params) RUN_IN_STATIC_THREAD {
 	SCOPE("Rendering::OpenGl::ComputeCall");
 
 	bool renderScreen;
@@ -243,7 +243,7 @@ extern "C" void computeCall(ComputeParams *params) RUN_IN_STATIC_THREAD {
 
 	typedef ComputeParams::Outputs Outputs;
 
-	uint barrier = 0;
+	Uint32 barrier = 0;
 
 	if (params->output & Outputs::SSBO)
 		barrier |= GL_BUFFER_UPDATE_BARRIER_BIT;

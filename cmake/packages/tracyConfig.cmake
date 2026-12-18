@@ -14,3 +14,5 @@ FetchContent_MakeAvailable(Tracy)
 set_target_properties(TracyClient PROPERTIES
     POSITION_INDEPENDENT_CODE ON
 )
+
+add_compile_definitions(TRACY)

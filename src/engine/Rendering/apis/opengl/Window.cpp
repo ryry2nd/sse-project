@@ -84,7 +84,7 @@ void APIWindow::clearBackground() RUN_IN_STATIC_THREAD
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 } END_STATIC_THREAD
 
-#ifdef DEBUG
+#ifdef TRACY
 #include <tracy/TracyOpenGL.hpp>
 #define GPUCOLLECT TracyGpuCollect;
 #else
@@ -126,6 +126,6 @@ APIWindow::~APIWindow() RUN_IN_STATIC_THREAD
 	_destroyWindow(window);
 } END_STATIC_THREAD
 
-extern "C" std::unique_ptr<Window> createWindow(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, Uint8 mode, int vsync) {
+extern "C" API_EXPORT std::unique_ptr<Window> createWindow(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, Uint8 mode, int vsync) {
     return std::make_unique<APIWindow>(res, name, flags, aa, mode, vsync);
 }

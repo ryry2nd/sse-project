@@ -85,7 +85,7 @@ extern "C" {
 			!apiFunctions.createImageFromSizeFunc
 		)
 		{
-			spdlog::warn("One of the creation functions in the {} api. If you call it you will segfault", apiName);
+			spdlog::warn("One or more of the creation functions in the is null {} api. If you call it you will segfault", apiName);
 		}
 
 		spdlog::info("Successfully set API to {}", apiName);

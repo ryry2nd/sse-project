@@ -1,12 +1,7 @@
 include(FetchContent)
 
-set(SLANG_DOWNLOAD_PATH "" CACHE STRING "Download path for slang")
-set(SLANGC_BIN "" CACHE STRING "the file cmake needs to copy for slangc")
-set(SLANG_COMPILER_LIB "" CACHE STRING "the lib cmake needs to copy for the compiler")
-set(SLANG_GLSLANG_LIB "" CACHE STRING "the lib cmake needs to copy for glslang")
-set(SLANGC_BIN_OUT "" CACHE STRING "the file cmake needs to copy for slangc")
-set(SLANG_COMPILER_LIB_OUT "" CACHE STRING "the lib cmake needs to copy for the compiler")
-set(SLANG_GLSLANG_LIB_OUT "" CACHE STRING "the lib cmake needs to copy for glslang")
+set(SLANG_DOWNLOAD_PATH "https://github.com/shader-slang/slang/releases/download/v2026.8/slang-2026.8-linux-x86_64.zip" CACHE STRING "")
+set(SLANGC_BIN "bin/slangc" CACHE STRING "")
 
 FetchContent_Declare(
 	slang

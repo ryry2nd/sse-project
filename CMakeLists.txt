@@ -3,6 +3,13 @@ cmake_minimum_required(VERSION 3.15)
 # SSE is a Small Engine
 project(sse-project VERSION 0.0.2 LANGUAGES C CXX)
 
+# MinGW + Clang: use emulated TLS for libstdc++ compatibility
+if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    add_compile_options(
+        "$<$<COMPILE_LANGUAGE:CXX>:-femulated-tls>"
+    )
+endif()
+
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
@@ -12,7 +19,7 @@ option(USE_VULKAN "Enable Vulkan support" OFF)
 option(USE_OPENGL "Enable OpenGL support" OFF)
 
 if(POLICY CMP0135)
-    cmake_policy(SET CMP0135 NEW)
+	cmake_policy(SET CMP0135 NEW)
 endif()
 
 add_compile_options(
@@ -21,34 +28,46 @@ add_compile_options(
 	-Winconsistent-missing-override
 )
 
-if (SSE_MINIMAL)
+
+if(SSE_MINIMAL)
 	message(STATUS "Configuring Release build: stripping debug info")
+
 	add_compile_options(
 		-Oz
-		-flto
 		-fdata-sections
 		-ffunction-sections
 	)
 
 	add_link_options(
-		-flto
-    	-Wl,--gc-sections,-s
+		-Wl,--gc-sections,-s
 	)
+
+	if(NOT WIN32)
+		add_compile_options(-flto)
+		add_link_options(-flto)
+	endif()
+
 elseif(CMAKE_BUILD_TYPE STREQUAL "Release")
 	message(STATUS "Configuring Release build: stripping debug info")
+
 	add_compile_options(
 		-O3
-		-flto
 		-fdata-sections
 		-ffunction-sections
 	)
 
 	add_link_options(
-		-flto
-    	-Wl,--gc-sections,-s
+		-Wl,--gc-sections,-s
 	)
+
+	if(NOT WIN32)
+		add_compile_options(-flto)
+		add_link_options(-flto)
+	endif()
+
 elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
 	message(STATUS "Configuring Debug build: fast compile")
+
 	add_compile_options(
 		-DDEBUG
 		-O1
@@ -56,8 +75,6 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
 		-fno-omit-frame-pointer
 	)
 
-	add_link_options(
-	)
 endif()
 
 list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/cmake/packages")
@@ -90,7 +107,7 @@ if(USE_VULKAN)
 find_package(vulkan CONFIG REQUIRED)
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT WIN32)
 find_package(tracy CONFIG REQUIRED)
 endif()
 
@@ -99,7 +116,7 @@ add_subdirectory(src/engine)
 
 #compile modules
 file(GLOB MODULE_DIRS LIST_DIRECTORIES true
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*"
+	"${CMAKE_CURRENT_SOURCE_DIR}/src/modules/*"
 )
 
 include(${CMAKE_SOURCE_DIR}/cmake/helper.cmake)
@@ -109,7 +126,7 @@ include(${CMAKE_SOURCE_DIR}/cmake/helper.cmake)
 file(GLOB CONFIG_FILES "${CMAKE_SOURCE_DIR}/src/modules/*/config.txt")
 
 get_module_order(MODULE_ORDER
-    MODULE_FILES ${CONFIG_FILES}
+	MODULE_FILES ${CONFIG_FILES}
 )
 
 foreach(MODULE IN LISTS MODULE_ORDER)

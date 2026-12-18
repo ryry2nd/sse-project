@@ -270,13 +270,13 @@ APIImage::APIImage(GLuint existingTexture, glm::vec2 size)
 	imageSizes = size;
 }
 
-extern "C" std::unique_ptr<Image> createImageFromSurface(
+extern "C" API_EXPORT std::unique_ptr<Image> createImageFromSurface(
 	Surface* surface, ImageSettings settings)
 {
 	return std::make_unique<APIImage>(surface, settings);
 }
 
-extern "C" std::unique_ptr<Image> createImageFromSize(
+extern "C" API_EXPORT std::unique_ptr<Image> createImageFromSize(
 	glm::vec2 size, ImageSettings settings)
 {
 	return std::make_unique<APIImage>(size, settings);

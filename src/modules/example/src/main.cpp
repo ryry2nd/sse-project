@@ -42,7 +42,7 @@ bool getLoaderFunction(ExApi::Loader &out) {
 }
 void setupExample() {
 	ExApi::Loader l;
-	if (!getLoaderFunction(l) && !l.setup) {
+	if (!getLoaderFunction(l) || !l.setup) {
 		return;
 	}
 
@@ -50,7 +50,7 @@ void setupExample() {
 }
 void loopExample() {
 	ExApi::Loader l;
-	if (!getLoaderFunction(l) && !l.loop) {
+	if (!getLoaderFunction(l) || !l.loop) {
 		return;
 	}
 
@@ -58,7 +58,7 @@ void loopExample() {
 }
 void shutdownExample() {
 	ExApi::Loader l;
-	if (!getLoaderFunction(l) && !l.shutdown) {
+	if (!getLoaderFunction(l) || !l.shutdown) {
 		return;
 	}
 
@@ -66,7 +66,7 @@ void shutdownExample() {
 }
 void eventExample(Event *e) {
 	ExApi::Loader l;
-	if (!getLoaderFunction(l) && !l.event) {
+	if (!getLoaderFunction(l) || !l.event) {
 		return;
 	}
 
@@ -107,9 +107,9 @@ extern "C" {
 		MODULE_ID = Engine::Module::getCurrentRunning();
 		MODULE_PATH = Engine::Module::idToPath(MODULE_ID.c_str());
 
-		if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
-			return;
-		}
+		// if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
+		// 	return;
+		// }
 
 		initAPI("OpenGl4.6");
 		win = createWindow(res,
@@ -149,9 +149,9 @@ extern "C" {
 	}
 
 	void loop() {
-		if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
-			return;
-		}
+		// if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
+		// 	return;
+		// }
 
 		if (current < 0) {
 			win->update();
@@ -167,9 +167,9 @@ extern "C" {
 	}
 
 	void event(Event *event) {
-		if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
-			return;
-		}
+		// if (strcmp(Engine::Module::getExe(), MODULE_ID.c_str()) != 0) {
+		// 	return;
+		// }
 
 		if (current < 0) {
 			auto type = event->type;

@@ -37,6 +37,30 @@ function(get_module_deps)
     set(${ARG_OUT_VAR} "${RAW_OUT}" PARENT_SCOPE)
 endfunction()
 
+
+function(_sse_link_module_to_host MODULE_TARGET)
+    if(NOT WIN32)
+        return()
+    endif()
+
+    get_property(HOST_TARGET GLOBAL PROPERTY SSE_HOST_EXECUTABLE)
+
+    if(HOST_TARGET AND TARGET "${HOST_TARGET}")
+        target_link_libraries(${MODULE_TARGET} PRIVATE
+            "${HOST_TARGET}"
+        )
+
+        add_dependencies(${MODULE_TARGET} "${HOST_TARGET}")
+    else()
+        set_property(GLOBAL APPEND PROPERTY
+            SSE_MODULES_WAITING_FOR_HOST
+            "${MODULE_TARGET}"
+        )
+    endif()
+endfunction()
+
+
+
 function(compile_executable EXE_NAME)
 	add_executable(${MODULE_NAME}_exe ${CMAKE_SOURCE_DIR}/src/main.cpp)
 
@@ -48,18 +72,98 @@ function(compile_executable EXE_NAME)
 	set_target_properties(${MODULE_NAME}_exe PROPERTIES OUTPUT_NAME "${EXE_NAME}")
 
 	if(CMAKE_BUILD_TYPE STREQUAL "Debug")
-	target_compile_options(${MODULE_NAME}_exe PRIVATE
-        -fsanitize=address
-        -fno-omit-frame-pointer
-    )
+		target_compile_options(${MODULE_NAME}_exe PRIVATE
+			-fno-omit-frame-pointer
+		)
 
-    target_link_options(${MODULE_NAME}_exe PRIVATE
-        -fsanitize=address
-    )
+		if(NOT WIN32)
+			target_compile_options(${MODULE_NAME}_exe PRIVATE
+				-fsanitize=address
+			)
 
-	set_target_properties(${MODULE_NAME}_exe PROPERTIES
-		ENABLE_EXPORTS ON
-	)
+			target_link_options(${MODULE_NAME}_exe PRIVATE
+				-fsanitize=address
+			)
+		endif()
+    endif()
+
+	if(WIN32)
+		# Windows executable output directories.
+		get_filename_component(
+			_SSE_OUTPUT_ROOT
+			"${MODULE_OUT_DIR}/../.."
+			ABSOLUTE
+			BASE_DIR "${CMAKE_BINARY_DIR}"
+		)
+
+		set_target_properties(${MODULE_NAME}_exe PROPERTIES
+			ENABLE_EXPORTS ON
+			RUNTIME_OUTPUT_DIRECTORY "${_SSE_OUTPUT_ROOT}/bin"
+			ARCHIVE_OUTPUT_DIRECTORY "${_SSE_OUTPUT_ROOT}/lib"
+		)
+
+		# Export executable symbols for dynamically loaded modules.
+		target_link_options(${MODULE_NAME}_exe PRIVATE
+			"LINKER:--export-all-symbols"
+		)
+
+		# Register the host executable.
+		set_property(GLOBAL PROPERTY
+			SSE_HOST_EXECUTABLE "${MODULE_NAME}_exe"
+		)
+
+		# Link modules that were created before the executable.
+		get_property(PENDING_MODULES GLOBAL PROPERTY
+			SSE_MODULES_WAITING_FOR_HOST
+		)
+
+		foreach(MODULE_TARGET IN LISTS PENDING_MODULES)
+			if(TARGET "${MODULE_TARGET}")
+				target_link_libraries(${MODULE_TARGET} PRIVATE
+					"${MODULE_NAME}_exe"
+				)
+			endif()
+		endforeach()
+
+		set_property(GLOBAL PROPERTY
+			SSE_MODULES_WAITING_FOR_HOST ""
+		)
+
+		# Locate MinGW runtime DLLs.
+		set(_MINGW_RUNTIME_DLLS)
+
+		foreach(_runtime IN ITEMS
+			libstdc++-6.dll
+			libgcc_s_seh-1.dll
+		)
+			execute_process(
+				COMMAND "${CMAKE_CXX_COMPILER}"
+					"--target=${CMAKE_CXX_COMPILER_TARGET}"
+					"-print-file-name=${_runtime}"
+				OUTPUT_VARIABLE _runtime_path
+				OUTPUT_STRIP_TRAILING_WHITESPACE
+				RESULT_VARIABLE _result
+			)
+
+			if(NOT _result EQUAL 0 OR NOT EXISTS "${_runtime_path}")
+				message(FATAL_ERROR
+					"Could not locate MinGW runtime: ${_runtime}"
+				)
+			endif()
+
+			list(APPEND _MINGW_RUNTIME_DLLS "${_runtime_path}")
+		endforeach()
+
+		# Deploy runtime dependencies beside the executable.
+		add_custom_command(TARGET ${MODULE_NAME}_exe POST_BUILD
+			COMMAND ${CMAKE_COMMAND} -E copy_if_different
+				$<TARGET_RUNTIME_DLLS:${MODULE_NAME}_exe>
+				${_MINGW_RUNTIME_DLLS}
+				"$<TARGET_FILE_DIR:${MODULE_NAME}_exe>"
+			COMMAND_EXPAND_LISTS
+			VERBATIM
+		)
+
 	endif()
 endfunction()
 
@@ -403,6 +507,9 @@ function(compile_module)
             ${CPP_SOURCES}
         )
 
+		_sse_link_module_to_host("${MODULE_NAME}_build")
+
+
         target_compile_features(${MODULE_NAME}_build PRIVATE
             cxx_std_20
         )
@@ -461,6 +568,33 @@ function(compile_module)
 			target_link_libraries(${MODULE_NAME}_build PRIVATE
 				${MODULE_LINK_LIBRARIES}
 			)
+		endif()
+
+		if(WIN32 AND TARGET "${MODULE_NAME}_build")
+			add_custom_command(TARGET ${MODULE_NAME}_build POST_BUILD
+				COMMAND ${CMAKE_COMMAND} -E make_directory
+					"${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}"
+
+				COMMAND ${CMAKE_COMMAND} -E copy_if_different
+					$<TARGET_RUNTIME_DLLS:${MODULE_NAME}_build>
+					"${CMAKE_BINARY_DIR}/${CMAKE_PROJECT_NAME}"
+
+				COMMAND_EXPAND_LISTS
+				VERBATIM
+			)
+		endif()
+
+		if(WIN32)
+			target_link_libraries(${MODULE_NAME}_build PRIVATE
+				Scripting
+				RenderingBase
+			)
+
+			if(TARGET RenderingOpenGL)
+				target_link_libraries(${MODULE_NAME}_build PRIVATE
+					RenderingOpenGL
+				)
+			endif()
 		endif()
 
     # --------------------------------------------------
@@ -527,6 +661,18 @@ function(compile_module)
     )
 
 	add_dependencies(${MODULE_NAME}_build generate_keycodes)
+endfunction()
+
+
+function(disable_mingw_lto TARGET_NAME)
+    if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        set_property(TARGET ${TARGET_NAME} PROPERTY
+            INTERPROCEDURAL_OPTIMIZATION FALSE
+        )
+
+        target_compile_options(${TARGET_NAME} PRIVATE -fno-lto)
+        target_link_options(${TARGET_NAME} PRIVATE -fno-lto)
+    endif()
 endfunction()
 
 
@@ -623,16 +769,9 @@ function(compile_shaders)
     # Slang compiler
     # --------------------------------------------------
 
-    if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-        set(SLANGC_CMD
-            "wine"
-            "${slang_SOURCE_DIR}/${SLANGC_BIN}"
-        )
-    else()
-        set(SLANGC_CMD
-            "${slang_SOURCE_DIR}/${SLANGC_BIN}"
-        )
-    endif()
+	set(SLANGC_CMD
+		"${slang_SOURCE_DIR}/${SLANGC_BIN}"
+	)
 
     set(SLANGC_EXECUTABLE "${slang_SOURCE_DIR}/${SLANGC_BIN}")
 

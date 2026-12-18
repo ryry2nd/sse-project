@@ -14,7 +14,7 @@ std::vector<std::unique_ptr<Image>> images;
 std::vector<std::unique_ptr<FrameBuffer>> fbos;
 std::vector<std::unique_ptr<Font>> fonts;
 
-#ifdef DEBUG
+#ifdef TRACY
 #include <tracy/Tracy.hpp>
 #define TRACK_ADD(ptr, size, pool) TracyAllocNS(ptr, size, 12, pool)
 #define TRACK_DEL(ptr, pool) TracyFreeNS(ptr, 12, pool)
