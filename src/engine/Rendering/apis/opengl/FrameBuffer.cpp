@@ -187,6 +187,6 @@ void APIFrameBuffer::clearBackground() {
 	glClear(clearMask);
 }
 
-extern "C" API_EXPORT std::unique_ptr<FrameBuffer> createFrameBuffer(glm::vec2 size, uint32_t settings) {
+extern "C" API_EXPORT std::unique_ptr<FrameBuffer> _createFrameBuffer(glm::vec2 size, uint32_t settings) {
     return std::make_unique<APIFrameBuffer>(size, settings);
 }

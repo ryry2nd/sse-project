@@ -81,6 +81,6 @@ APIShader::~APIShader()
 		glDeleteProgram(id);
 }
 
-extern "C" API_EXPORT std::unique_ptr<Shader> createShader(const char *path, bool isCompute) {
+extern "C" API_EXPORT std::unique_ptr<Shader> _createShader(const char *path, bool isCompute) {
     return std::make_unique<APIShader>(path, isCompute);
 }

@@ -130,6 +130,6 @@ APIWindow::~APIWindow()
 	_destroyWindow(window);
 }
 
-extern "C" API_EXPORT std::unique_ptr<Window> createWindow(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, Uint8 mode, int vsync) {
+extern "C" API_EXPORT std::unique_ptr<Window> _createWindow(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, Uint8 mode, int vsync) {
     return std::make_unique<APIWindow>(res, name, flags, aa, mode, vsync);
 }

@@ -64,15 +64,15 @@ extern "C" {
 
 		void *lib = it->second;
 
-		apiFunctions.createShaderFunc = (CreateShaderFn)getFunction(lib, "createShader");
-		apiFunctions.createMeshFunc = (CreateMeshFn)getFunction(lib, "createMesh");
-		apiFunctions.createImageFromSurfaceFunc = (CreateImageFromSurfaceFn)getFunction(lib, "createImageFromSurface");
-		apiFunctions.createImageFromSizeFunc = (CreateImageFromSizeFn)getFunction(lib, "createImageFromSize");
-		apiFunctions.createWindowFunc = (CreateWindowFn)getFunction(lib, "createWindow");
-		apiFunctions.createBuffFunc = (CreateBuffFn)getFunction(lib, "createBuff");
-		apiFunctions.createDrawFunc = (CreateDrawFn)getFunction(lib, "draw");
-		apiFunctions.createDrawCompFunc = (CreateDrawCompFn)getFunction(lib, "computeCall");
-		apiFunctions.createFboFunc = (CreateFBOFn)getFunction(lib, "createFrameBuffer");
+		apiFunctions.createShaderFunc = (CreateShaderFn)getFunction(lib, "_createShader");
+		apiFunctions.createMeshFunc = (CreateMeshFn)getFunction(lib, "_createMesh");
+		apiFunctions.createImageFromSurfaceFunc = (CreateImageFromSurfaceFn)getFunction(lib, "_createImageFromSurface");
+		apiFunctions.createImageFromSizeFunc = (CreateImageFromSizeFn)getFunction(lib, "_createImageFromSize");
+		apiFunctions.createWindowFunc = (CreateWindowFn)getFunction(lib, "_createWindow");
+		apiFunctions.createBuffFunc = (CreateBuffFn)getFunction(lib, "_createBuff");
+		apiFunctions.createDrawFunc = (CreateDrawFn)getFunction(lib, "_draw");
+		apiFunctions.createDrawCompFunc = (CreateDrawCompFn)getFunction(lib, "_computeCall");
+		apiFunctions.createFboFunc = (CreateFBOFn)getFunction(lib, "_createFrameBuffer");
 
 		if (!apiFunctions.createShaderFunc ||
 			!apiFunctions.createMeshFunc ||
@@ -85,7 +85,28 @@ extern "C" {
 			!apiFunctions.createImageFromSizeFunc
 		)
 		{
-			spdlog::warn("One or more of the creation functions in the is null {} api. If you call it you will segfault", apiName);
+			spdlog::warn("{}", fmt::format(
+				"One or more of the creation functions in the is null {} api. If you call it you will segfault\n"
+				"createShaderFunc:            0x{:X}\n"
+				"createMeshFunc:              0x{:X}\n"
+				"createWindowFunc:            0x{:X}\n"
+				"createBuffFunc:              0x{:X}\n"
+				"createDrawFunc:              0x{:X}\n"
+				"createFboFunc:               0x{:X}\n"
+				"createDrawCompFunc:          0x{:X}\n"
+				"createImageFromSurfaceFunc:  0x{:X}\n"
+				"createImageFromSizeFunc:     0x{:X}",
+				apiName,
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createShaderFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createMeshFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createWindowFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createBuffFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createDrawFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createFboFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createDrawCompFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createImageFromSurfaceFunc),
+				reinterpret_cast<std::uintptr_t>(apiFunctions.createImageFromSizeFunc)
+			));
 		}
 
 		spdlog::info("Successfully set API to {}", apiName);

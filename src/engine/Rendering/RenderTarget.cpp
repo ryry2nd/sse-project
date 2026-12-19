@@ -2,7 +2,6 @@
 
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_keyboard.h>
-#include <SDL3/SDL_timer.h>
 #include <spdlog/spdlog.h>
 
 #include "apis/internal/Scope.hpp"
@@ -36,22 +35,37 @@ extern "C" {
 	}
 }
 
+#include <chrono>
+
+using Clock = std::chrono::steady_clock;
+
+Uint64 toUint64(Clock::time_point time) {
+    return static_cast<Uint64>(
+        std::chrono::duration_cast<std::chrono::nanoseconds>(
+            time.time_since_epoch()
+        ).count()
+    );
+}
 
 void RenderTarget::update() {
-	SCOPE("Rendering::Core::updateTarget");
-	static Uint64 fpsStart = SDL_GetPerformanceCounter();
+    SCOPE("Rendering::Core::updateTarget");
+
+    static Uint64 fpsStart = toUint64(Clock::now());
     static float frameCount = 0;
     static float fpsSum = 0;
 
-    Uint64 currentCounter = SDL_GetPerformanceCounter();
-    Uint64 freq = SDL_GetPerformanceFrequency();
+    Uint64 currentCounter = toUint64(Clock::now());
 
-    deltaTime = (currentCounter - lastCounter) / (float)freq;
+    constexpr double NANOSECONDS_PER_SECOND = 1'000'000'000.0;
 
-    fpsSum += 1.0f / deltaTime;
+    deltaTime = (currentCounter - lastCounter) / NANOSECONDS_PER_SECOND;
+
+    if (deltaTime > 0.0)
+        fpsSum += 1.0f / deltaTime;
+
     frameCount++;
 
-    double elapsed = (currentCounter - fpsStart) / (double)freq;
+    double elapsed = (currentCounter - fpsStart) / NANOSECONDS_PER_SECOND;
 
     if (elapsed >= 0.1) {
         fps = fpsSum / frameCount;
@@ -64,17 +78,17 @@ void RenderTarget::update() {
 }
 
 const bool *RenderTarget::getKeystates(int &numKeys) {
-	return SDL_GetKeyboardState(&numKeys);
+    return SDL_GetKeyboardState(&numKeys);
 }
 
 void RenderTarget::startLastCounter() {
-	lastCounter = SDL_GetPerformanceCounter();
+    lastCounter = toUint64(Clock::now());
 }
 
 Uint64 RenderTarget::getCurrTime() {
-	using namespace std::chrono;
-
-	return static_cast<Uint64>(duration<double>(
-        steady_clock::now().time_since_epoch()
-    ).count() * 1000);
+    return static_cast<Uint64>(
+        std::chrono::duration_cast<std::chrono::milliseconds>(
+            Clock::now().time_since_epoch()
+        ).count()
+    );
 }

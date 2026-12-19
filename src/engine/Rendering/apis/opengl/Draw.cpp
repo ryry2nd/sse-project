@@ -89,7 +89,7 @@ inline GLenum convertMeshType(InternalParams::MeshTypes meshType) {
         } \
 }
 
-extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) {
+extern "C" API_EXPORT void _draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) {
 	SCOPE("Rendering::OpenGl::Draw");
 	InternalParams params;
 	combineParams(params, pms, size);
@@ -206,7 +206,7 @@ extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pm
 	}
 }
 
-extern "C" API_EXPORT void computeCall(ComputeParams *params) {
+extern "C" API_EXPORT void _computeCall(ComputeParams *params) {
 	SCOPE("Rendering::OpenGl::ComputeCall");
 
 	bool renderScreen;

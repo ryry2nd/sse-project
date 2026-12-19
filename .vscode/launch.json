@@ -24,8 +24,8 @@
 			"name": "Example1 (Windows - Wine GDB)",
 			"type": "gdbtarget",
 			"request": "launch",
-			"program": "${workspaceFolder}/build/windows-Debug-minimal/sse-project/bin/example.exe",
-			"cwd": "${workspaceFolder}/build/windows-Debug-minimal/sse-project",
+			"program": "${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe",
+			"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
 			"gdb": "/usr/bin/gdb",
 			"preLaunchTask": "Build Windows",
 			"openGdbConsole": true,
@@ -45,9 +45,9 @@
 					"--no-start",
 					"--port",
 					"44493",
-					"${workspaceFolder}/build/windows-Debug-minimal/sse-project/bin/example.exe"
+					"${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe"
 				],
-				"cwd": "${workspaceFolder}/build/windows-Debug-minimal/sse-project",
+				"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
 				"environment": {
 					"isWindows": "true"
 				},
