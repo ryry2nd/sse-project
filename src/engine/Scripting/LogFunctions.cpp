@@ -7,6 +7,8 @@
 #include <ctime>
 #include <string>
 
+#include "Scripting_internal.hpp"
+
 std::string makeLogFile()
 {
 	auto now = std::chrono::system_clock::now();
@@ -32,7 +34,7 @@ std::string makeLogFile()
 	);
 }
 
-extern "C" void loginit() {
+void loginit() {
 	auto file = std::make_shared<spdlog::sinks::basic_file_sink_mt>(
 		makeLogFile(),
 		true

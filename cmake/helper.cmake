@@ -500,7 +500,7 @@ function(compile_module)
     # Normal shared library compilation.
     # --------------------------------------------------
 
-    if(SSE_MINIMAL OR ARG_MAKE_SO)
+    if(SSE_MINIMAL OR ARG_MAKE_SO OR DISABLE_LLVM)
 
         add_library(${MODULE_NAME}_build SHARED
             ${CPP_SOURCES}

@@ -34,6 +34,9 @@ set(CMAKE_FIND_ROOT_PATH ${MINGW_SYSROOT})
 option(USE_VULKAN "Use Vulkan" OFF)
 option(USE_OPENGL "Use OpenGL" ON)
 
+option(DISABLE_LLVM "Disables llvm" ON)
+option(DISABLE_TRACY "Disables llvm" ON)
+
 
 
 # disable security warnings

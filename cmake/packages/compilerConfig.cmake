@@ -1,4 +1,4 @@
-if (NOT SSE_MINIMAL)
+if (NOT SSE_MINIMAL AND NOT DISABLE_LLVM)
 
 # ---- create target ONCE ----
 add_library(CLANG_IMPL INTERFACE)

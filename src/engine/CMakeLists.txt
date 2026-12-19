@@ -77,14 +77,14 @@ if(UNIX AND NOT APPLE)
 	)
 endif()
 
-if(SSE_MINIMAL)
-	target_compile_definitions(Scripting PRIVATE MINIMAL)
+if(SSE_MINIMAL OR DISABLE_LLVM)
+	target_compile_definitions(Scripting PRIVATE DISABLE_LLVM)
 
-	# add_custom_command(
-	# 	TARGET Scripting POST_BUILD
-	# 	COMMAND ${CMAKE_STRIP} $<TARGET_FILE:Scripting>
-	# 	COMMENT "---- Stripping JIT ----"
-	# )
+	add_custom_command(
+		TARGET Scripting POST_BUILD
+		COMMAND ${CMAKE_STRIP} $<TARGET_FILE:Scripting>
+		COMMENT "---- Stripping JIT ----"
+	)
 else()
 	target_link_libraries(Scripting PRIVATE CLANG::CLANG)
 endif()

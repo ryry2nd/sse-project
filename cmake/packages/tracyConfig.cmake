@@ -1,3 +1,5 @@
+if (NOT DISABLE_TRACY AND NOT SSE_MINIMAL)
+
 include(FetchContent)
 
 FetchContent_Declare(
@@ -7,8 +9,6 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
 )
 
-set(TRACY_ENABLE ON CACHE BOOL "" FORCE)
-
 FetchContent_MakeAvailable(Tracy)
 
 set_target_properties(TracyClient PROPERTIES
@@ -16,3 +16,5 @@ set_target_properties(TracyClient PROPERTIES
 )
 
 add_compile_definitions(TRACY)
+
+endif()

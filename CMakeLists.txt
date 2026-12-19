@@ -107,9 +107,7 @@ if(USE_VULKAN)
 find_package(vulkan CONFIG REQUIRED)
 endif()
 
-if(CMAKE_BUILD_TYPE STREQUAL "Debug" AND NOT WIN32)
 find_package(tracy CONFIG REQUIRED)
-endif()
 
 # Add subdirectories
 add_subdirectory(src/engine)

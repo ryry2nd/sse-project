@@ -40,8 +40,12 @@ APIWindow::APIWindow(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, U
 		SDL_Quit();
 		std::exit(1);
 	}
-	#ifdef DEBUG
+
+	#ifdef TRACY
 	TracyGpuContext;
+	#endif
+
+	#ifdef DEBUG
 	glEnable(GL_DEBUG_OUTPUT);
 	glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
 

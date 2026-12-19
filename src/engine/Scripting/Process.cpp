@@ -20,6 +20,7 @@ namespace fs = std::filesystem;
 #include "../Rendering/apis/internal/Scope.hpp"
 
 #include "Scripting.hpp"
+#include "Scripting_internal.hpp"
 
 using namespace Engine::Scripting::Internal::Useable;
 using namespace Engine::Scripting::Internal;
@@ -197,7 +198,6 @@ extern "C" {
 	void Update();
 	void Shutdown();
 	void deinitAPI();
-	void loginit();
 
 	const char *hostGetExe() {
 		auto &mainpkg = *mainpkgthread.load();

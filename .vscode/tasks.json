@@ -17,7 +17,7 @@
 		{
 			"label": "Build Windows",
 			"type": "shell",
-			"command": "./build.sh --os windows --debug --minimal",
+			"command": "./build.sh --os windows --debug",
 			"options": {
 				"cwd": "${workspaceFolder}"
 			},

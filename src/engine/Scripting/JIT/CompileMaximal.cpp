@@ -2,7 +2,7 @@
 
 using namespace Engine::Scripting::Internal;
 
-#ifdef MINIMAL
+#ifdef DISABLE_LLVM
 bool Unusable::initModuleJITMax(const char* path, void *& runtimeMax) {return false;}
 void Unusable::removeJITMax(void *& runtimeMax) {}
 void *Unusable::getFunctionJITMax(const char *funcname, void *& runtimeMax) {return nullptr;}
