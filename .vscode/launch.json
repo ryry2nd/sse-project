@@ -23,35 +23,31 @@
 		{
 			"name": "Example1 (Windows - Wine GDB)",
 			"type": "gdbtarget",
-			"request": "launch",
+			"request": "attach",
 			"program": "${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe",
 			"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
 			"gdb": "/usr/bin/gdb",
 			"preLaunchTask": "Build Windows",
 			"openGdbConsole": true,
-			"verbose": true,
-			"run": "preserve",
 			"initCommands": [
+				"set confirm off",
+				"set pagination off",
+				"set height 0",
+				"set verbose off",
+				"set print thread-events off",
+				"set print inferior-events off",
+				"set print symbol-loading off",
 				"set breakpoint pending on",
 				"set step-mode on"
+			],
+			"preConnectCommands": [
+				"source ${workspaceFolder}/.vscode/wine-exit.py",
+				"python start_wine('${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe', 44493, '${workspaceFolder}/build/windows-Debug/sse-project')"
 			],
 			"target": {
 				"type": "remote",
 				"host": "localhost",
-				"port": "44493",
-				"server": "/usr/bin/winedbg",
-				"serverParameters": [
-					"--gdb",
-					"--no-start",
-					"--port",
-					"44493",
-					"${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe"
-				],
-				"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
-				"environment": {
-					"isWindows": "true"
-				},
-				"automaticallyKillServer": true
+				"port": "44493"
 			}
 		}
 	]
