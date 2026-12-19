@@ -3,27 +3,45 @@
 	"configurations": [
 		{
 			"name": "Example1 (CDT GDB)",
-			"type": "gdb",
+			"type": "gdbtarget",
 			"request": "launch",
 			"program": "${workspaceFolder}/build/linux-Debug/sse-project/bin/example",
 			"cwd": "${workspaceFolder}/build/linux-Debug/sse-project",
-			"arguments": "",
 			"gdb": "/usr/bin/gdb",
 			"preLaunchTask": "Build Linux",
 			"openGdbConsole": true,
-			"verbose": true,
 			"initCommands": [
+				"set confirm off",
+				"set pagination off",
+				"set height 0",
+				"set verbose off",
+				"set print thread-events off",
+				"set print inferior-events off",
+				"set print symbol-loading off",
 				"set breakpoint pending on",
 				"set step-mode on"
 			],
-			"environment": {
-				"LSAN_OPTIONS": "verbosity=1:log_threads=1"
+			"preConnectCommands": [
+				"source ${workspaceFolder}/.vscode/linux-exit.py",
+				"python start_linux('${workspaceFolder}/build/linux-Debug/sse-project/bin/example', 44494, '${workspaceFolder}/build/linux-Debug/sse-project')"
+			],
+			"target": {
+				"type": "remote",
+				"host": "localhost",
+				"port": "44494",
+				"server": "/bin/sh",
+				"serverParameters": [
+					"-c",
+					"rm -f /tmp/linux-gdb-exit; while [ ! -e /tmp/linux-gdb-exit ]; do sleep 0.2; done; rm -f /tmp/linux-gdb-exit"
+				],
+				"automaticallyKillServer": true,
+				"watchServerProcess": true
 			}
 		},
 		{
 			"name": "Example1 (Windows - Wine GDB)",
 			"type": "gdbtarget",
-			"request": "attach",
+			"request": "launch",
 			"program": "${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe",
 			"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
 			"gdb": "/usr/bin/gdb",
@@ -47,7 +65,14 @@
 			"target": {
 				"type": "remote",
 				"host": "localhost",
-				"port": "44493"
+				"port": "44493",
+				"server": "/bin/sh",
+				"serverParameters": [
+					"-c",
+					"rm -f /tmp/wine-gdb-exit; while [ ! -e /tmp/wine-gdb-exit ]; do sleep 0.2; done; rm -f /tmp/wine-gdb-exit"
+				],
+				"automaticallyKillServer": true,
+				"watchServerProcess": true
 			}
 		}
 	]
