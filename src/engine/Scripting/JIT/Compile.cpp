@@ -4,14 +4,13 @@
 
 #include "HeadJIT.hpp"
 #include "HeadJITUnusable.hpp"
-#include "LoadWorker.hpp"
 #include "../../Rendering/apis/internal/Suffix.hpp"
 
 using namespace Engine::Scripting::Internal::Unusable;
 using namespace Engine::Scripting::Internal;
 
 struct Module {
-	std::unique_ptr<LoadWorker> thread;
+	void *runtime;
 	void *setup;
 	void *loop;
 	void *event;
@@ -30,39 +29,35 @@ long Useable::initModuleJIT(const char* path) {
 	bool ret;
 
 	Module pkg;
-	pkg.thread = std::make_unique<LoadWorker>();
+
+	void *runtime;
 
 	const char* ext = std::strrchr(path, '.');
 	if (ext && std::strcmp(ext, LIBRARY_SUFFIX) == 0) {
-		pkg.thread->execute([&] {
-			ret = initModuleJITMin(path);
-		});
+		ret = initModuleJITMin(path, runtime);
 		pkg.isMin = true;
 	}
 	else {
-		pkg.thread->execute([&] {
-			ret = initModuleJITMax(path);
-		});
+		ret = initModuleJITMax(path, runtime);
 		pkg.isMin = false;
 	}
 
+	pkg.runtime = runtime;
+
 	if (!ret) return -1;
 
-	pkg.thread->execute([&] {
-
-		if (pkg.isMin) {
-			pkg.setup = getFunctionJITMin("setup");
-			pkg.loop = getFunctionJITMin("loop");
-			pkg.event = getFunctionJITMin("event");
-			pkg.shutdown = getFunctionJITMin("shutdown");
-		}
-		else {
-			pkg.setup = getFunctionJITMax("setup");
-			pkg.loop = getFunctionJITMax("loop");
-			pkg.event = getFunctionJITMax("event");
-			pkg.shutdown = getFunctionJITMax("shutdown");
-		}
-	});
+	if (pkg.isMin) {
+		pkg.setup = getFunctionJITMin("setup", runtime);
+		pkg.loop = getFunctionJITMin("loop", runtime);
+		pkg.event = getFunctionJITMin("event", runtime);
+		pkg.shutdown = getFunctionJITMin("shutdown", runtime);
+	}
+	else {
+		pkg.setup = getFunctionJITMax("setup", runtime);
+		pkg.loop = getFunctionJITMax("loop", runtime);
+		pkg.event = getFunctionJITMax("event", runtime);
+		pkg.shutdown = getFunctionJITMax("shutdown", runtime);
+	}
 
 	mods[currID] = std::move(pkg);
 
@@ -73,13 +68,11 @@ void Useable::setupJIT(long id) {
 	if (it == mods.end()) return;
 
 	void *p = it->second.setup;
-	it->second.thread->execute([&]{
-		if (p) {
-			FuncPointer func = reinterpret_cast<FuncPointer>(p);
+	if (p) {
+		FuncPointer func = reinterpret_cast<FuncPointer>(p);
 
-			func();
-		}
-	});
+		func();
+	}
 }
 
 void Useable::loopJIT(long id) {
@@ -87,13 +80,11 @@ void Useable::loopJIT(long id) {
 	if (it == mods.end()) return;
 
 	void *p = it->second.loop;
-	it->second.thread->execute([&]{
-		if (p) {
-			FuncPointer func = reinterpret_cast<FuncPointer>(p);
+	if (p) {
+		FuncPointer func = reinterpret_cast<FuncPointer>(p);
 
-			func();
-		}
-	});
+		func();
+	}
 }
 
 void Useable::eventJIT(long id, void *e) {
@@ -102,11 +93,9 @@ void Useable::eventJIT(long id, void *e) {
 
 	void *p = it->second.event;
 	if (e && p) {
-		it->second.thread->execute([&]{
-			FuncPointerP func = reinterpret_cast<FuncPointerP>(p);
+		FuncPointerP func = reinterpret_cast<FuncPointerP>(p);
 
-			func(e);
-		});
+		func(e);
 	}
 }
 
@@ -115,13 +104,11 @@ void Useable::shutdownJIT(long id) {
 	if (it == mods.end()) return;
 
 	void *p = it->second.shutdown;
-	it->second.thread->execute([&]{
-		if (p) {
-			FuncPointer func = reinterpret_cast<FuncPointer>(p);
+	if (p) {
+		FuncPointer func = reinterpret_cast<FuncPointer>(p);
 
-			func();
-		}
-	});
+		func();
+	}
 }
 
 void Useable::removeJIT(long id) {
@@ -130,14 +117,12 @@ void Useable::removeJIT(long id) {
 
 	auto &event = it->second;
 
-	it->second.thread->execute([&]{
-		if (event.isMin) {
-			removeJITMin();
-		}
-		else {
-			removeJITMax();
-		}
-	});
+	if (event.isMin) {
+		removeJITMin(event.runtime);
+	}
+	else {
+		removeJITMax(event.runtime);
+	}
 }
 
 void *Useable::getFunctionJIT(long id, const char *funcname) {
@@ -148,14 +133,12 @@ void *Useable::getFunctionJIT(long id, const char *funcname) {
 
 	auto &pkg = it->second;
 
-	it->second.thread->execute([&]{
-		if (pkg.isMin) {
-			ret = getFunctionJITMin(funcname);
-		}
-		else {
-			ret = getFunctionJITMax(funcname);
-		}
-	});
+	if (pkg.isMin) {
+		ret = getFunctionJITMin(funcname, pkg.runtime);
+	}
+	else {
+		ret = getFunctionJITMax(funcname, pkg.runtime);
+	}
 
 	return ret;
 }
@@ -167,9 +150,7 @@ void Useable::runFunctionJIT(long id, void* func) {
     using Fn = void(*)();
     Fn fn = reinterpret_cast<Fn>(func);
 
-    it->second.thread->execute([fn] {
-        fn();
-    });
+    fn();
 }
 
 bool Useable::JITRunnable(long id) {

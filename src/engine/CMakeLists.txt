@@ -23,6 +23,12 @@ target_link_libraries(RenderingBase PRIVATE PUBLIC
 	OBJ::OBJ
 )
 
+if(WIN32)
+set_target_properties(RenderingBase PROPERTIES
+    WINDOWS_EXPORT_ALL_SYMBOLS ON
+)
+endif()
+
 if(USE_OPENGL)
 	add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/Rendering/apis/opengl")
 endif()
@@ -62,8 +68,7 @@ set_target_properties(Scripting PROPERTIES
 )
 
 target_link_libraries(Scripting PRIVATE
-	RenderingBase
-	PUBLIC spdlog::spdlog
+	PUBLIC spdlog::spdlog glm::glm RenderingBase
 )
 
 if(UNIX AND NOT APPLE)
@@ -75,13 +80,22 @@ endif()
 if(SSE_MINIMAL)
 	target_compile_definitions(Scripting PRIVATE MINIMAL)
 
-	add_custom_command(
-		TARGET Scripting POST_BUILD
-		COMMAND ${CMAKE_STRIP} $<TARGET_FILE:Scripting>
-		COMMENT "---- Stripping JIT ----"
-	)
+	# add_custom_command(
+	# 	TARGET Scripting POST_BUILD
+	# 	COMMAND ${CMAKE_STRIP} $<TARGET_FILE:Scripting>
+	# 	COMMENT "---- Stripping JIT ----"
+	# )
 else()
 	target_link_libraries(Scripting PRIVATE CLANG::CLANG)
+endif()
+
+if(WIN32)
+    set_target_properties(Scripting PROPERTIES
+        WINDOWS_EXPORT_ALL_SYMBOLS ON
+    )
+	target_link_options(Scripting PRIVATE
+		"LINKER:--export-all-symbols"
+	)
 endif()
 
 
@@ -104,10 +118,19 @@ function(enable_debug_sanitizers target)
 	endif()
 endfunction()
 
+add_library(gameLoop SHARED "${CMAKE_CURRENT_SOURCE_DIR}/gameLoop.cpp")
+set_target_properties(gameLoop PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
+    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
+)
+
+target_link_libraries(gameLoop PRIVATE Scripting)
+
 # Apply to relevant targets
 foreach(target IN ITEMS
 	Scripting
 	RenderingBase
+	gameLoop
 )
 	enable_debug_sanitizers(${target})
 endforeach()

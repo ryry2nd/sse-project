@@ -7,12 +7,12 @@
 
 #include <engine/KeyCodes.hpp>
 
-extern "C" {
-	void engineShutdown();
-}
+// extern "C" {
+// 	void engineShutdown();
+// }
 
 namespace Engine {
 	inline void shutdown() {
-		engineShutdown();
+		// engineShutdown();
 	}
 }

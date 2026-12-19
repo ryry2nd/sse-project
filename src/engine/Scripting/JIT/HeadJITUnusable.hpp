@@ -1,11 +1,11 @@
 #pragma once
 
 namespace Engine::Scripting::Internal::Unusable {
-	bool initModuleJITMax(const char* path);
-	void removeJITMax();
-	void *getFunctionJITMax(const char *funcname);
+	bool initModuleJITMax(const char* path, void *& runtimeMax);
+	void removeJITMax(void *& runtimeMax);
+	void *getFunctionJITMax(const char *funcname, void *& runtimeMax);
 
-	bool initModuleJITMin(const char* path);
-	void removeJITMin();
-	void *getFunctionJITMin(const char *funcname);
+	bool initModuleJITMin(const char* path, void *& runtimeMin);
+	void removeJITMin(void *& runtimeMin);
+	void *getFunctionJITMin(const char *funcname, void *& runtimeMin);
 }

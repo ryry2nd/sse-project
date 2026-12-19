@@ -89,7 +89,7 @@ inline GLenum convertMeshType(InternalParams::MeshTypes meshType) {
         } \
 }
 
-extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) RUN_IN_STATIC_THREAD {
+extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pms, size_t size) {
 	SCOPE("Rendering::OpenGl::Draw");
 	InternalParams params;
 	combineParams(params, pms, size);
@@ -204,9 +204,9 @@ extern "C" API_EXPORT void draw(RenderTarget *target, Mesh* mesh, DrawParams* pm
 
 	glBindVertexArray(0);
 	}
-} END_STATIC_THREAD
+}
 
-extern "C" API_EXPORT void computeCall(ComputeParams *params) RUN_IN_STATIC_THREAD {
+extern "C" API_EXPORT void computeCall(ComputeParams *params) {
 	SCOPE("Rendering::OpenGl::ComputeCall");
 
 	bool renderScreen;
@@ -251,4 +251,4 @@ extern "C" API_EXPORT void computeCall(ComputeParams *params) RUN_IN_STATIC_THRE
 		barrier |= GL_TEXTURE_FETCH_BARRIER_BIT;
 
 	glMemoryBarrier(barrier);
-} END_STATIC_THREAD
+}

@@ -19,6 +19,8 @@ namespace fs = std::filesystem;
 
 #include "../Rendering/apis/internal/Scope.hpp"
 
+#include "Scripting.hpp"
+
 using namespace Engine::Scripting::Internal::Useable;
 using namespace Engine::Scripting::Internal;
 
@@ -191,6 +193,12 @@ bool ConvertEvent(const SDL_Event& sdl, Event& event)
 static bool shouldShutDown = true;
 
 extern "C" {
+	void Init();
+	void Update();
+	void Shutdown();
+	void deinitAPI();
+	void loginit();
+
 	const char *hostGetExe() {
 		auto &mainpkg = *mainpkgthread.load();
 		return mainpkg.c_str();
@@ -212,131 +220,156 @@ extern "C" {
 
 		return ret->second->id.c_str();
 	}
+}
 
-	bool ScriptingShouldStop() {
-		if (shouldShutDown) {
-			spdlog::info("No loop or event functions implemented. Shutting down");
-			return true;
-		}
-		return false;
+bool ScriptingShouldStop() {
+	if (shouldShutDown) {
+		spdlog::info("No loop or event functions implemented. Shutting down");
+		return true;
 	}
+	return false;
+}
 
-	void ScriptingCreate(const char *path)
-	{
-		SCOPE("Scripting::create");
-		for (const auto& entry : fs::directory_iterator(MODULES_PATH)) {
-			if (entry.is_directory()) {
-				std::string mod_path = entry.path().string();
-				std::filesystem::path confPath = std::filesystem::path(mod_path) / CONFIG_NAME;
+void ScriptingCreate(const char *path)
+{
+	SCOPE("Scripting::create");
+	loginit();
+	Init();
+	for (const auto& entry : fs::directory_iterator(MODULES_PATH)) {
+		if (entry.is_directory()) {
+			std::string mod_path = entry.path().string();
+			std::filesystem::path confPath = std::filesystem::path(mod_path) / CONFIG_NAME;
 
-				if (!std::filesystem::exists(confPath)) {
-					continue;
-				}
-
-				std::ifstream ifs(confPath);
-
-				if (!ifs.is_open()) {
-					spdlog::error("Module, {} could not open {}", mod_path, CONFIG_NAME);
-					continue;
-				}
-
-				auto pkg = EnginePackage();
-
-				std::string line;
-				while (std::getline(ifs, line))
-				{
-					if (line.empty() || line[0] == '#')
-						continue;
-
-					auto eq = line.find('=');
-					if (eq == std::string::npos)
-						continue;
-
-					std::string key = line.substr(0, eq);
-					std::string value = line.substr(eq + 1);
-
-					if (key == "ID")
-						pkg.id = value;
-					else if (key == "SHORT_NAME")
-						pkg.name = value;
-					else if (key == "VERSION")
-						pkg.version = value;
-					else if (key == "DEPS")
-						pkg.deps = split(value, ',');
-				}
-				pkg.path = mod_path;
-
-				std::string codeFile;
-				bool hasCode = false;
-				for (const auto &entry : std::filesystem::directory_iterator(mod_path)) {
-					std::string ext = entry.path().extension().string();
-					if (ext == ".bc" || ext == ".ll" || ext == ".o" || ext == ".obj" || ext == ".so" || ext == ".dll") {
-						hasCode = true;
-						pkg.fullpath = entry.path().string();
-						break;
-					}
-				}
-
-				if (!hasCode) {
-					spdlog::warn("Skipping module {}: no compiled code found", mod_path);
-					continue;
-				}
-
-				pkgs.push_back(std::move(pkg));
-
-				auto pk = pkgs.data() + pkgs.size() - 1;
-
-				idTopkg[pk->id] = pk;
-				pathTopkg[pk->path] = pk;
-
-				if (strcmp(path, mod_path.c_str()) == 0) {
-					mainpkg = pkgs.back().id;
-				}
-			}
-		}
-
-		topoSort();
-
-		for (int i = 0; i < pkgs.size(); i++) {
-			auto &pkg = pkgs[i];
-
-			long llvmLocation = initModuleJIT(pkg.fullpath.c_str());
-			pkg.llvmLocation = llvmLocation;
-
-			if (llvmLocation < 0) {
-				spdlog::error("Skipping module {}: JIT initialization failed", pkg.id);
+			if (!std::filesystem::exists(confPath)) {
 				continue;
 			}
 
-			if (!JITRunnable(llvmLocation)) {
-				shouldShutDown = false;
-			}
-		}
+			std::ifstream ifs(confPath);
 
-		for (int i = 0; i < pkgs.size(); i++) {
-			auto &pkg = pkgs[i];
-			try {
-				SCOPE("Scripting::Modules::Setup");
-				currpkg = pkg.id;
-				setupJIT(pkg.llvmLocation);
-
-				spdlog::info("Successfully started {}", pkg.id);
+			if (!ifs.is_open()) {
+				spdlog::error("Module, {} could not open {}", mod_path, CONFIG_NAME);
+				continue;
 			}
-			catch (const std::exception& e) {
-				spdlog::error(e.what());
-				#ifdef DEBUG
-				throw e;
-				#endif
+
+			auto pkg = EnginePackage();
+
+			std::string line;
+			while (std::getline(ifs, line))
+			{
+				if (line.empty() || line[0] == '#')
+					continue;
+
+				auto eq = line.find('=');
+				if (eq == std::string::npos)
+					continue;
+
+				std::string key = line.substr(0, eq);
+				std::string value = line.substr(eq + 1);
+
+				if (key == "ID")
+					pkg.id = value;
+				else if (key == "SHORT_NAME")
+					pkg.name = value;
+				else if (key == "VERSION")
+					pkg.version = value;
+				else if (key == "DEPS")
+					pkg.deps = split(value, ',');
+			}
+			pkg.path = mod_path;
+
+			std::string codeFile;
+			bool hasCode = false;
+			for (const auto &entry : std::filesystem::directory_iterator(mod_path)) {
+				std::string ext = entry.path().extension().string();
+				if (ext == ".bc" || ext == ".ll" || ext == ".o" || ext == ".obj" || ext == ".so" || ext == ".dll") {
+					hasCode = true;
+					pkg.fullpath = entry.path().string();
+					break;
+				}
+			}
+
+			if (!hasCode) {
+				spdlog::warn("Skipping module {}: no compiled code found", mod_path);
+				continue;
+			}
+
+			pkgs.push_back(std::move(pkg));
+
+			auto pk = pkgs.data() + pkgs.size() - 1;
+
+			idTopkg[pk->id] = pk;
+			pathTopkg[pk->path] = pk;
+
+			if (strcmp(path, mod_path.c_str()) == 0) {
+				mainpkg = pkgs.back().id;
 			}
 		}
 	}
 
-	void ScriptingRunLoop() {
+	topoSort();
+
+	for (int i = 0; i < pkgs.size(); i++) {
+		auto &pkg = pkgs[i];
+
+		long llvmLocation = initModuleJIT(pkg.fullpath.c_str());
+		pkg.llvmLocation = llvmLocation;
+
+		if (llvmLocation < 0) {
+			spdlog::error("Skipping module {}: JIT initialization failed", pkg.id);
+			continue;
+		}
+
+		if (!JITRunnable(llvmLocation)) {
+			shouldShutDown = false;
+		}
+	}
+
+	for (int i = 0; i < pkgs.size(); i++) {
+		auto &pkg = pkgs[i];
+		try {
+			SCOPE("Scripting::Modules::Setup");
+			currpkg = pkg.id;
+			setupJIT(pkg.llvmLocation);
+
+			spdlog::info("Successfully started {}", pkg.id);
+		}
+		catch (const std::exception& e) {
+			spdlog::error(e.what());
+			#ifdef DEBUG
+			throw e;
+			#endif
+		}
+	}
+}
+
+void ScriptingRunLoop() {
+	Update();
+	for (auto &pkg : pkgs) {
+		try {
+			SCOPE("Scripting::Modules::Loop");
+			currpkg = pkg.id;
+			loopJIT(pkg.llvmLocation);
+		}
+		catch (const std::exception& e) {
+			spdlog::error(e.what());
+			#ifdef DEBUG
+			throw e;
+			#endif
+		}
+	}
+}
+
+void ScriptingRunEvent() {
+	SDL_Event e;
+	while (SDL_PollEvent(&e)) {
+		Event rete;
+		ConvertEvent(e, rete);
+
 		for (auto &pkg : pkgs) {
 			try {
-				SCOPE("Scripting::Modules::Loop");
+				SCOPE("Scripting::Modules::Event");
 				currpkg = pkg.id;
-				loopJIT(pkg.llvmLocation);
+				eventJIT(pkg.llvmLocation, &rete);
 			}
 			catch (const std::exception& e) {
 				spdlog::error(e.what());
@@ -346,54 +379,35 @@ extern "C" {
 			}
 		}
 	}
+}
 
-	void ScriptingRunEvent() {
-		SDL_Event e;
-		while (SDL_PollEvent(&e)) {
-			Event rete;
-			ConvertEvent(e, rete);
+void ScriptingDestroy() {
+	for (int i = pkgs.size() - 1; i >= 0; i--) {
+		auto& pkg = pkgs[i];
 
-			for (auto &pkg : pkgs) {
-				try {
-					SCOPE("Scripting::Modules::Event");
-					currpkg = pkg.id;
-					eventJIT(pkg.llvmLocation, &rete);
-				}
-				catch (const std::exception& e) {
-					spdlog::error(e.what());
-					#ifdef DEBUG
-					throw e;
-					#endif
-				}
-			}
+		try {
+			SCOPE("Scripting::Modules::Destroy");
+			currpkg = pkg.id;
+			shutdownJIT(pkg.llvmLocation);
 		}
-	}
-
-	void ScriptingDestroy() {
-		for (int i = pkgs.size() - 1; i >= 0; i--) {
-			auto& pkg = pkgs[i];
-
-			try {
-				SCOPE("Scripting::Modules::Destroy");
-				currpkg = pkg.id;
-				shutdownJIT(pkg.llvmLocation);
-			}
-			catch (const std::exception& e) {
-				spdlog::error(e.what());
-				#ifdef DEBUG
-				throw;
-				#endif
-			}
-
-			removeJIT(pkg.llvmLocation);
-
-			spdlog::info("Successfully shut down module: {}", pkg.id);
+		catch (const std::exception& e) {
+			spdlog::error(e.what());
+			#ifdef DEBUG
+			throw;
+			#endif
 		}
 
-		pkgs.clear();
-		idTopkg.clear();
-		pathTopkg.clear();
+		removeJIT(pkg.llvmLocation);
+
+		spdlog::info("Successfully shut down module: {}", pkg.id);
 	}
+
+	pkgs.clear();
+	idTopkg.clear();
+	pathTopkg.clear();
+
+	Shutdown();
+	deinitAPI();
 }
 
 long Useable::idTollvm(const char *idname) {

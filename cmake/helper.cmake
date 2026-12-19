@@ -65,8 +65,7 @@ function(compile_executable EXE_NAME)
 	add_executable(${MODULE_NAME}_exe ${CMAKE_SOURCE_DIR}/src/main.cpp)
 
 	target_link_libraries(${MODULE_NAME}_exe PRIVATE
-		Scripting
-		RenderingBase
+		gameLoop
 	)
 	target_compile_definitions(${MODULE_NAME}_exe PRIVATE DEFAULT_MODULE=\"${MOD_PATH}\")
 	set_target_properties(${MODULE_NAME}_exe PROPERTIES OUTPUT_NAME "${EXE_NAME}")

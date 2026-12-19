@@ -3,9 +3,9 @@
 using namespace Engine::Scripting::Internal;
 
 #ifdef MINIMAL
-bool Unusable::initModuleJITMax(const char* path) {return false;}
-void Unusable::removeJITMax() {}
-void *Unusable::getFunctionJITMax(const char *funcname) {return nullptr;}
+bool Unusable::initModuleJITMax(const char* path, void *& runtimeMax) {return false;}
+void Unusable::removeJITMax(void *& runtimeMax) {}
+void *Unusable::getFunctionJITMax(const char *funcname, void *& runtimeMax) {return nullptr;}
 #else
 #include <map>
 #include <memory>
@@ -237,27 +237,24 @@ private:
 	bool m_initialized = false;
 };
 
-thread_local std::unique_ptr<LLVMRuntime> runtimeMax = nullptr;
+bool Unusable::initModuleJITMax(const char* path, void *& runtimeMax) {
+	auto runtime = new LLVMRuntime();
 
-bool Unusable::initModuleJITMax(const char* path) {
-	if (runtimeMax)
-		runtimeMax.reset();
+	runtimeMax = reinterpret_cast<void *>(runtime);
 
-	runtimeMax = std::make_unique<LLVMRuntime>();
-
-	return runtimeMax->loadModule(path);
+	return runtime->loadModule(path);
 }
 
-void Unusable::removeJITMax() {
-	if (runtimeMax)
-		runtimeMax.reset();
-
-	runtimeMax = nullptr;
+void Unusable::removeJITMax(void *& runtimeMax) {
+	if (runtimeMax) {
+		delete reinterpret_cast<LLVMRuntime *>(runtimeMax);
+		runtimeMax = nullptr;
+	}
 }
 
-void *Unusable::getFunctionJITMax(const char *funcname) {
+void *Unusable::getFunctionJITMax(const char *funcname, void *& runtimeMax) {
 	if (runtimeMax)
-		return runtimeMax->getFunction(funcname);
+		return reinterpret_cast<LLVMRuntime *>(runtimeMax)->getFunction(funcname);
 	return nullptr;
 }
 #endif

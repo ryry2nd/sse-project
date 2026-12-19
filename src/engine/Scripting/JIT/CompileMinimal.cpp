@@ -3,16 +3,12 @@
 
 #include "../../Rendering/apis/internal/dlopen.hpp"
 
-thread_local void *runtimeMin = nullptr;
-
 
 #include "HeadJITUnusable.hpp"
 
 using namespace Engine::Scripting::Internal;
 
-bool Unusable::initModuleJITMin(const char* path) {
-	if (runtimeMin) rmruntime(runtimeMin);
-
+bool Unusable::initModuleJITMin(const char* path, void *& runtimeMin) {
 	std::filesystem::path file = path;
 
 	if (file.extension() != LIBRARY_SUFFIX) return false;
@@ -28,11 +24,15 @@ bool Unusable::initModuleJITMin(const char* path) {
 
 	return true;
 }
-void Unusable::removeJITMin() {
-	rmruntime(runtimeMin);
-	runtimeMin = nullptr;
+void Unusable::removeJITMin(void *& runtimeMin) {
+	if (runtimeMin) {
+		rmruntime(runtimeMin);
+		runtimeMin = nullptr;
+	}
 }
 
-void *Unusable::getFunctionJITMin(const char *funcname) {
-	return getFunction(runtimeMin, funcname);
+void *Unusable::getFunctionJITMin(const char *funcname, void *& runtimeMin) {
+	if (runtimeMin)
+		return getFunction(runtimeMin, funcname);
+	return nullptr;
 }

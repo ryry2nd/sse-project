@@ -21,14 +21,12 @@ extern "C" {
 		spdlog::info("Initalized sdl");
 	}
 
-	void Update()
-	{
+	void Update() {
 		FRAMEMARK
 		{
 		SCOPE("Rendering::Core::pumpEvents");
 		SDL_PumpEvents();
 		}
-
 	}
 
 	void Shutdown() {
