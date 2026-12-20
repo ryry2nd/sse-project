@@ -4,12 +4,6 @@
 
 bool running = true;
 
-extern "C" API_EXPORT
-    void engineShutdown() {
-        running = false;
-    }
-
-
 extern "C" API_EXPORT void gameLoop(const char* MODULE) {
     ScriptingCreate(MODULE);
 

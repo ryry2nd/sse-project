@@ -220,6 +220,10 @@ extern "C" {
 
 		return ret->second->id.c_str();
 	}
+
+	void engineShutdown() {
+		shouldShutDown = true;
+	}
 }
 
 bool ScriptingShouldStop() {
