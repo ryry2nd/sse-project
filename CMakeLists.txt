@@ -5,9 +5,9 @@ project(sse-project VERSION 0.0.2 LANGUAGES C CXX)
 
 # MinGW + Clang: use emulated TLS for libstdc++ compatibility
 if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
-    add_compile_options(
-        "$<$<COMPILE_LANGUAGE:CXX>:-femulated-tls>"
-    )
+	add_compile_options(
+		"$<$<COMPILE_LANGUAGE:CXX>:-femulated-tls>"
+	)
 endif()
 
 set(CMAKE_CXX_STANDARD 20)
@@ -77,20 +77,66 @@ elseif(CMAKE_BUILD_TYPE STREQUAL "Debug")
 
 endif()
 
-list(APPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/cmake/packages")
+# --------------------------------------------------
+# Output directories
+# --------------------------------------------------
 
-set(CMAKE_BUILD_RPATH "$ORIGIN/../lib")
-set(CMAKE_INSTALL_RPATH "$ORIGIN/../lib")
+set(OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/${PROJECT_NAME}")
+set(INTERMEDIATE_DIRECTORY "${CMAKE_BINARY_DIR}/intermediate")
 
-set(OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/${PROJECT_NAME})
-set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY}/bin)
-set(CMAKE_LIBRARY_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY}/lib)
-if (CMAKE_SYSTEM_NAME STREQUAL "Windows")
-set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY ${OUTPUT_DIRECTORY}/lib)
+# Runtime files and shared libraries
+set(CMAKE_RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}")
+set(CMAKE_LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}")
+
+# Static libraries and Windows import libraries
+set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${INTERMEDIATE_DIRECTORY}")
+
+# Multi-config generators
+foreach(CONFIG DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+	set(CMAKE_RUNTIME_OUTPUT_DIRECTORY_${CONFIG} "${OUTPUT_DIRECTORY}")
+	set(CMAKE_LIBRARY_OUTPUT_DIRECTORY_${CONFIG} "${OUTPUT_DIRECTORY}")
+	set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY_${CONFIG} "${INTERMEDIATE_DIRECTORY}")
+endforeach()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# Unix runtime lookup
+set(CMAKE_BUILD_RPATH "$ORIGIN")
+set(CMAKE_INSTALL_RPATH "$ORIGIN")
+endif()
+
+
+#Windows Libc
+if(MINGW AND WIN32)
+    set(_MINGW_RUNTIME_DLLS)
+    foreach(_runtime IN ITEMS libstdc++-6.dll libgcc_s_seh-1.dll)
+        execute_process(
+            COMMAND "${CMAKE_CXX_COMPILER}"
+                "--target=x86_64-w64-mingw32"
+                "-print-file-name=${_runtime}"
+            OUTPUT_VARIABLE _runtime_path
+            OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE _result
+        )
+        if(NOT _result EQUAL 0 OR NOT EXISTS "${_runtime_path}")
+            message(FATAL_ERROR "Could not locate MinGW runtime: ${_runtime}")
+        endif()
+        list(APPEND _MINGW_RUNTIME_DLLS "${_runtime_path}")
+    endforeach()
+
+    add_custom_target(copy_mingw_runtime
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${OUTPUT_DIRECTORY}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            ${_MINGW_RUNTIME_DLLS}
+            "${OUTPUT_DIRECTORY}"
+        COMMENT "Copying MinGW runtime DLLs to ${OUTPUT_DIRECTORY}"
+        VERBATIM
+    )
 endif()
 
 
 # Packages
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/cmake/packages")
+
 find_package(sdl CONFIG REQUIRED)
 find_package(glm CONFIG REQUIRED)
 find_package(spdlog CONFIG REQUIRED)
@@ -130,7 +176,7 @@ get_module_order(MODULE_ORDER
 foreach(MODULE IN LISTS MODULE_ORDER)
 	get_filename_component(MODULE_NAME ${MODULE} NAME)
 	message(STATUS "module: ${MODULE_NAME}")
-	set(MODULE_OUT_DIR "${CMAKE_BINARY_DIR}/${PROJECT_NAME}/modules/${MODULE_NAME}")
+	set(MODULE_OUT_DIR "${OUTPUT_DIRECTORY}/modules/${MODULE_NAME}")
 	set(MOD_PATH "modules/${MODULE_NAME}")
 	set(GENERATE_EXE OFF)
 	set(MAKE_SO OFF)

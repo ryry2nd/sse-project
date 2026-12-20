@@ -5,7 +5,7 @@
 			"name": "Example1 (CDT GDB)",
 			"type": "gdbtarget",
 			"request": "launch",
-			"program": "${workspaceFolder}/build/linux-Debug/sse-project/bin/example",
+			"program": "${workspaceFolder}/build/linux-Debug/sse-project/example",
 			"cwd": "${workspaceFolder}/build/linux-Debug/sse-project",
 			"gdb": "/usr/bin/gdb",
 			"preLaunchTask": "Build Linux",
@@ -23,7 +23,7 @@
 			],
 			"preConnectCommands": [
 				"source ${workspaceFolder}/.vscode/linux-exit.py",
-				"python start_linux('${workspaceFolder}/build/linux-Debug/sse-project/bin/example', 44494, '${workspaceFolder}/build/linux-Debug/sse-project')"
+				"python start_linux('${workspaceFolder}/build/linux-Debug/sse-project/example', 44494, '${workspaceFolder}/build/linux-Debug/sse-project')"
 			],
 			"target": {
 				"type": "remote",
@@ -42,7 +42,7 @@
 			"name": "Example1 (Windows - Wine GDB)",
 			"type": "gdbtarget",
 			"request": "launch",
-			"program": "${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe",
+			"program": "${workspaceFolder}/build/windows-Debug/sse-project/example.exe",
 			"cwd": "${workspaceFolder}/build/windows-Debug/sse-project",
 			"gdb": "/usr/bin/gdb",
 			"preLaunchTask": "Build Windows",
@@ -60,7 +60,8 @@
 			],
 			"preConnectCommands": [
 				"source ${workspaceFolder}/.vscode/wine-exit.py",
-				"python start_wine('${workspaceFolder}/build/windows-Debug/sse-project/bin/example.exe', 44493, '${workspaceFolder}/build/windows-Debug/sse-project')"
+				"python import os; os.environ['WINEPATH'] = '/usr/lib/gcc/x86_64-w64-mingw32/13-win32' + os.pathsep + os.environ.get('WINEPATH', '')",
+				"python start_wine('${workspaceFolder}/build/windows-Debug/sse-project/example.exe', 44493, '${workspaceFolder}/build/windows-Debug/sse-project')"
 			],
 			"target": {
 				"type": "remote",

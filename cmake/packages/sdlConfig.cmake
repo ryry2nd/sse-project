@@ -93,7 +93,9 @@ FetchContent_Declare(
 	GIT_REPOSITORY https://github.com/libsdl-org/SDL.git
 	GIT_TAG release-3.4.18
 )
+set(CMAKE_PLATFORM_NO_VERSIONED_SONAME ON)
 FetchContent_MakeAvailable(sdl)
+unset(CMAKE_PLATFORM_NO_VERSIONED_SONAME)
 
 
 # Clang 20 + older MinGW intrinsic compatibility
@@ -109,6 +111,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows"
     endforeach()
 
 endif()
+
+# if (CMAKE_SYSTEM_NAME STREQUAL "Linux")
+# set_property(TARGET SDL3-shared PROPERTY NO_SONAME ON)
+# endif()
 
 
 # --- GENERATED KEYCODES ---

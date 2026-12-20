@@ -6,7 +6,7 @@
 #include "apis/internal/ApiFunction.hpp"
 
 
-#define COMPILED_OUT_PATH "lib/Rendering"
+#define COMPILED_OUT_PATH "Rendering"
 
 using namespace Engine::Rendering;
 

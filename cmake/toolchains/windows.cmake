@@ -12,10 +12,6 @@ set(CMAKE_CXX_COMPILER /usr/bin/clang++-20)
 set(CMAKE_C_COMPILER_TARGET ${TARGET_TRIPLE})
 set(CMAKE_CXX_COMPILER_TARGET ${TARGET_TRIPLE})
 
-# IMPORTANT:
-# Do not set CMAKE_SYSROOT here.
-# Let Clang discover the MinGW GCC installation.
-
 # LLD
 set(CMAKE_EXE_LINKER_FLAGS_INIT "-fuse-ld=lld")
 set(CMAKE_SHARED_LINKER_FLAGS_INIT "-fuse-ld=lld")

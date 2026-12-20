@@ -27,4 +27,6 @@ FetchContent_Declare(
 	GIT_REPOSITORY https://github.com/gabime/spdlog.git
 	GIT_TAG v1.17.0
 )
+set(CMAKE_PLATFORM_NO_VERSIONED_SONAME ON)
 FetchContent_MakeAvailable(spdlog)
+unset(CMAKE_PLATFORM_NO_VERSIONED_SONAME)

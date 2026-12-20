@@ -11,11 +11,12 @@ target_include_directories(RenderingBase PUBLIC
 )
 
 set_target_properties(RenderingBase PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
-    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
+	RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	ARCHIVE_OUTPUT_DIRECTORY "${INTERMEDIATE_DIRECTORY}"
 )
 
-target_link_libraries(RenderingBase PRIVATE PUBLIC
+target_link_libraries(RenderingBase PRIVATE
 	SDL3::SDL3
 	glm::glm
 	spdlog::spdlog
@@ -25,7 +26,7 @@ target_link_libraries(RenderingBase PRIVATE PUBLIC
 
 if(WIN32)
 set_target_properties(RenderingBase PROPERTIES
-    WINDOWS_EXPORT_ALL_SYMBOLS ON
+	WINDOWS_EXPORT_ALL_SYMBOLS ON
 )
 endif()
 
@@ -64,11 +65,13 @@ if(WIN32 AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
 endif()
 
 set_target_properties(Scripting PROPERTIES
-	RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
+	RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	ARCHIVE_OUTPUT_DIRECTORY "${INTERMEDIATE_DIRECTORY}"
 )
 
 target_link_libraries(Scripting PRIVATE
-	PUBLIC spdlog::spdlog glm::glm RenderingBase
+	spdlog::spdlog glm::glm RenderingBase SDL3::SDL3 spdlog::spdlog
 )
 
 if(UNIX AND NOT APPLE)
@@ -90,9 +93,9 @@ else()
 endif()
 
 if(WIN32)
-    set_target_properties(Scripting PROPERTIES
-        WINDOWS_EXPORT_ALL_SYMBOLS ON
-    )
+	set_target_properties(Scripting PROPERTIES
+		WINDOWS_EXPORT_ALL_SYMBOLS ON
+	)
 	target_link_options(Scripting PRIVATE
 		"LINKER:--export-all-symbols"
 	)
@@ -120,11 +123,12 @@ endfunction()
 
 add_library(gameLoop SHARED "${CMAKE_CURRENT_SOURCE_DIR}/gameLoop.cpp")
 set_target_properties(gameLoop PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
-    ARCHIVE_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}/lib"
+	RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	LIBRARY_OUTPUT_DIRECTORY "${OUTPUT_DIRECTORY}"
+	ARCHIVE_OUTPUT_DIRECTORY "${INTERMEDIATE_DIRECTORY}"
 )
 
-target_link_libraries(gameLoop PRIVATE Scripting)
+target_link_libraries(gameLoop PRIVATE Scripting spdlog::spdlog)
 
 # Apply to relevant targets
 foreach(target IN ITEMS
