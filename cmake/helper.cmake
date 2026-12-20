@@ -547,20 +547,6 @@ function(compile_module)
 			)
 		endif()
 
-		# if(WIN32 AND TARGET "${MODULE_NAME}_build")
-		# 	add_custom_command(TARGET ${MODULE_NAME}_build POST_BUILD
-		# 		COMMAND ${CMAKE_COMMAND} -E make_directory
-		# 			"${OUTPUT_DIRECTORY}/lib"
-
-		# 		COMMAND ${CMAKE_COMMAND} -E copy_if_different
-		# 			$<TARGET_RUNTIME_DLLS:${MODULE_NAME}_build>
-		# 			"${OUTPUT_DIRECTORY}/lib"
-
-		# 		COMMAND_EXPAND_LISTS
-		# 		VERBATIM
-		# 	)
-		# endif()
-
 		if(WIN32)
 			target_link_libraries(${MODULE_NAME}_build PRIVATE
 				Scripting
