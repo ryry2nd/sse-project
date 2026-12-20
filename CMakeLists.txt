@@ -123,15 +123,16 @@ if(MINGW AND WIN32)
         list(APPEND _MINGW_RUNTIME_DLLS "${_runtime_path}")
     endforeach()
 
-    add_custom_target(copy_mingw_runtime
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${OUTPUT_DIRECTORY}"
-        COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            ${_MINGW_RUNTIME_DLLS}
-            "${OUTPUT_DIRECTORY}"
-        COMMENT "Copying MinGW runtime DLLs to ${OUTPUT_DIRECTORY}"
-        VERBATIM
-    )
+    file(MAKE_DIRECTORY "${OUTPUT_DIRECTORY}")
+    foreach(_dll IN LISTS _MINGW_RUNTIME_DLLS)
+        get_filename_component(_dll_name "${_dll}" NAME)
+        set(_dst "${OUTPUT_DIRECTORY}/${_dll_name}")
+        if(NOT EXISTS "${_dst}" OR "${_dll}" IS_NEWER_THAN "${_dst}")
+            file(COPY_FILE "${_dll}" "${_dst}")
+        endif()
+    endforeach()
 endif()
+
 
 
 # Packages

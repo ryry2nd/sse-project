@@ -647,40 +647,119 @@ function(copy_assets)
         return()
     endif()
 
-    set(SYNC_SCRIPT "${INTERMEDIATE_DIRECTORY}/assets/sync_${MODULE_NAME}.cmake")
-    file(MAKE_DIRECTORY "${INTERMEDIATE_DIRECTORY}/assets")
+    set(ASSET_DIR "${INTERMEDIATE_DIRECTORY}/assets")
+    set(SYNC_SCRIPT "${ASSET_DIR}/sync_${MODULE_NAME}.cmake")
+    set(MANIFEST "${ASSET_DIR}/${MODULE_NAME}.manifest")
+    set(MANIFEST_INPUT "${ASSET_DIR}/${MODULE_NAME}.manifest.in")
+    set(STAMP_FILE "${ASSET_DIR}/${MODULE_NAME}.stamp")
 
-    file(WRITE "${SYNC_SCRIPT}" [=[
-		file(MAKE_DIRECTORY "${ASSET_OUTPUT}")
+    file(MAKE_DIRECTORY "${ASSET_DIR}")
 
-		file(GLOB_RECURSE SRC_FILES RELATIVE "${ASSET_SOURCE}" "${ASSET_SOURCE}/*")
-		file(GLOB_RECURSE DST_FILES RELATIVE "${ASSET_OUTPUT}" "${ASSET_OUTPUT}/*")
+    # Find assets and detect additions/removals.
+    file(GLOB_RECURSE ASSET_FILES
+        CONFIGURE_DEPENDS
+        LIST_DIRECTORIES true
+        "${ASSET_SOURCE}/*"
+    )
 
-		foreach(REL IN LISTS DST_FILES)
-			if(NOT EXISTS "${ASSET_SOURCE}/${REL}")
-				file(REMOVE "${ASSET_OUTPUT}/${REL}")
-			endif()
-		endforeach()
+    # Make CMake reconfigure when existing assets are modified.
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+        ${ASSET_FILES}
+    )
 
-		foreach(REL IN LISTS SRC_FILES)
-			set(SRC "${ASSET_SOURCE}/${REL}")
-			set(DST "${ASSET_OUTPUT}/${REL}")
-			if(IS_DIRECTORY "${SRC}")
-				file(MAKE_DIRECTORY "${DST}")
-			else()
-				file(COPY_FILE "${SRC}" "${DST}" ONLY_IF_DIFFERENT)
-			endif()
-		endforeach()
-		]=])
+    # Build a content-based manifest.
+    # configure_file only updates the output when its contents change.
+    set(MANIFEST_CONTENT "")
 
-	add_custom_target(copy_assets_target_${MODULE_NAME} ALL
-		COMMAND ${CMAKE_COMMAND}
-			-DASSET_SOURCE="${ASSET_SOURCE}"
-			-DASSET_OUTPUT="${ASSET_OUTPUT}"
-			-P "${SYNC_SCRIPT}"
-		COMMENT "Syncing ${MODULE_NAME} assets"
-		VERBATIM
-	)
+    foreach(FILE IN LISTS ASSET_FILES)
+        file(RELATIVE_PATH REL "${ASSET_SOURCE}" "${FILE}")
+
+        if(IS_DIRECTORY "${FILE}")
+            string(APPEND MANIFEST_CONTENT "DIR|${REL}\n")
+        else()
+            file(SHA256 "${FILE}" HASH)
+            string(APPEND MANIFEST_CONTENT "FILE|${REL}|${HASH}\n")
+        endif()
+    endforeach()
+
+    file(WRITE "${MANIFEST_INPUT}" "${MANIFEST_CONTENT}")
+
+    configure_file(
+        "${MANIFEST_INPUT}"
+        "${MANIFEST}"
+        COPYONLY
+    )
+
+    file(REMOVE "${MANIFEST_INPUT}")
+
+    # Generate synchronization script without rewriting it every configure.
+    file(GENERATE
+        OUTPUT "${SYNC_SCRIPT}"
+        CONTENT [=[
+file(MAKE_DIRECTORY "${ASSET_OUTPUT}")
+
+file(GLOB_RECURSE SRC_FILES
+    LIST_DIRECTORIES true
+    RELATIVE "${ASSET_SOURCE}"
+    "${ASSET_SOURCE}/*"
+)
+
+file(GLOB_RECURSE DST_FILES
+    LIST_DIRECTORIES true
+    RELATIVE "${ASSET_OUTPUT}"
+    "${ASSET_OUTPUT}/*"
+)
+
+# Remove deleted files and directories.
+foreach(REL IN LISTS DST_FILES)
+    if(NOT EXISTS "${ASSET_SOURCE}/${REL}")
+        file(REMOVE_RECURSE "${ASSET_OUTPUT}/${REL}")
+    endif()
+endforeach()
+
+# Copy new and modified files.
+foreach(REL IN LISTS SRC_FILES)
+    set(SRC "${ASSET_SOURCE}/${REL}")
+    set(DST "${ASSET_OUTPUT}/${REL}")
+
+    if(IS_DIRECTORY "${SRC}")
+        file(MAKE_DIRECTORY "${DST}")
+    else()
+        get_filename_component(DST_DIR "${DST}" DIRECTORY)
+        file(MAKE_DIRECTORY "${DST_DIR}")
+
+        file(COPY_FILE "${SRC}" "${DST}" ONLY_IF_DIFFERENT)
+    endif()
+endforeach()
+]=]
+    )
+
+    # Incremental synchronization rule.
+    add_custom_command(
+        OUTPUT "${STAMP_FILE}"
+
+        COMMAND "${CMAKE_COMMAND}"
+            "-DASSET_SOURCE=${ASSET_SOURCE}"
+            "-DASSET_OUTPUT=${ASSET_OUTPUT}"
+            -P "${SYNC_SCRIPT}"
+
+        COMMAND "${CMAKE_COMMAND}" -E touch "${STAMP_FILE}"
+
+        DEPENDS
+            "${MANIFEST}"
+            "${SYNC_SCRIPT}"
+
+        COMMENT "Syncing ${MODULE_NAME} assets"
+        VERBATIM
+    )
+
+    # Included in normal builds, but does NOT execute the command
+    # unless the manifest or script has changed.
+    add_custom_target(
+        copy_assets_target_${MODULE_NAME}
+        ALL
+        DEPENDS "${STAMP_FILE}"
+    )
 endfunction()
 
 
