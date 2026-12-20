@@ -108,7 +108,13 @@ endif()
 #Windows Libc
 if(MINGW AND WIN32)
     set(_MINGW_RUNTIME_DLLS)
-    foreach(_runtime IN ITEMS libstdc++-6.dll libgcc_s_seh-1.dll)
+
+    foreach(_runtime IN ITEMS
+        libstdc++-6.dll
+        libgcc_s_seh-1.dll
+        libwinpthread-1.dll
+    )
+
         execute_process(
             COMMAND "${CMAKE_CXX_COMPILER}"
                 "--target=x86_64-w64-mingw32"
@@ -118,7 +124,9 @@ if(MINGW AND WIN32)
             RESULT_VARIABLE _result
         )
         if(NOT _result EQUAL 0 OR NOT EXISTS "${_runtime_path}")
-            message(FATAL_ERROR "Could not locate MinGW runtime: ${_runtime}")
+            message(FATAL_ERROR
+                "Could not locate MinGW runtime: ${_runtime}"
+            )
         endif()
         list(APPEND _MINGW_RUNTIME_DLLS "${_runtime_path}")
     endforeach()

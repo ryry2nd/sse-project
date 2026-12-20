@@ -52,6 +52,8 @@ RUN apt install -y \
 RUN apt install -y libclang-rt-20-dev-wasm32
 RUN apt install -y gcc-mingw-w64
 
+RUN apt install -y libarchive-tools
+
 RUN apt-get clean
 RUN rm -rf /var/lib/apt/lists/*
 

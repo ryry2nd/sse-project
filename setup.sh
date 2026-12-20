@@ -15,4 +15,7 @@ if ! docker info >/dev/null 2>&1; then
 	exit 1
 fi
 
+# use if you get weird errors
+# docker builder prune -a -f
+
 docker build -t sse-builder .

@@ -24,6 +24,7 @@ void *Unusable::getFunctionJITMax(const char *funcname, void *& runtimeMax) {ret
 #include <llvm/Support/TargetSelect.h>
 
 #ifdef DEBUG
+#ifndef _WIN32
 #include <llvm/ExecutionEngine/Orc/Debugging/DebuggerSupport.h>
 #include <llvm/ExecutionEngine/Orc/TargetProcess/JITLoaderGDB.h>
 #include <llvm/ExecutionEngine/Orc/TargetProcess/RegisterEHFrames.h>
@@ -36,6 +37,7 @@ LLVM_ATTRIBUTE_USED void linkOrcDebugComponents() {
                  << (void *)&llvm_orc_registerJITLoaderGDBWrapper
                  << (void *)&llvm_orc_registerJITLoaderGDBAllocAction;
 }
+#endif
 #endif
 
 using namespace llvm;
@@ -98,6 +100,7 @@ public:
 		builder.setJITTargetMachineBuilder(std::move(jtmb));
 
 	#ifdef DEBUG
+	#ifndef _WIN32
 		builder.setPrePlatformSetup([](LLJIT &jit) -> Error {
 			if (auto err = enableDebuggerSupport(jit)) {
 				logAllUnhandledErrors(
@@ -105,6 +108,7 @@ public:
 			}
 			return Error::success();
 		});
+	#endif
 	#endif
 
 		auto jitOrErr = builder.create();
@@ -156,6 +160,18 @@ public:
 			err.print("[JIT] LLVM Loader", errs());
 			return false;
 		}
+
+		#ifdef DEBUG
+		#ifdef _WIN32
+		if (!module->getNamedMetadata("llvm.dbg.cu")) {
+			errs() << "[JIT] WARNING: Module contains no debug metadata: "
+				<< path << "\n";
+		} else {
+			errs() << "[JIT] Debug metadata found: "
+				<< path << "\n";
+		}
+		#endif
+		#endif
 
 		// Give the module its own __dso_handle so it lands inside the JIT allocation
 		if (auto *gv = module->getNamedGlobal("__dso_handle")) {

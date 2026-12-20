@@ -350,8 +350,8 @@ endfunction()
 function(compile_module)
 	# Parse named arguments.
 	cmake_parse_arguments(PARSE_ARGV 0 ARG
-		"MAKE_SO"
 		""
+		"MAKE_SO"
 		""
 	)
 
@@ -593,7 +593,7 @@ function(compile_module)
 				${CPP_SOURCES}
 
 			OUTPUT_DIR
-				"${INTERMEDIATE_DIRECTORY}/bitcode/${MODULE_NAME}"
+				"${MODULE_OUT_DIR}"
 
 			OUTPUT_NAME
 				"module"

@@ -12,7 +12,7 @@ set(CMAKE_CXX_COMPILER_LAUNCHER ccache)
 # keep in mind if you change these after you already build it, you gotta delete your build folder and spend 30 minutes compiling again. btw good luck
 
 option(DISABLE_LLVM "Disables llvm" OFF)
-option(DISABLE_TRACY "Disables llvm" OFF)
+option(DISABLE_TRACY "Disables tracy" OFF)
 
 
 option(USE_VULKAN "Use Vulkan" OFF)
