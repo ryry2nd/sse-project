@@ -84,6 +84,8 @@ extern "C" void exitModule() {
 std::string MODULE_PATH;
 std::string MODULE_ID;
 
+Surface *icon;
+
 extern "C" {
 	Engine::Rendering::Window *getWin() {
 		return win;
@@ -99,6 +101,10 @@ extern "C" {
 	}
 	const char *get_id() {
 		return MODULE_ID.c_str();
+	}
+
+	Surface *get_icon() {
+		return icon;
 	}
 }
 
@@ -122,7 +128,10 @@ extern "C" {
 
 		font = createFont((MODULE_PATH + "/assets/fonts/Roboto-Black.ttf").c_str(), 32);
 
+		icon = new Surface();
+		Surface::loadFile((MODULE_PATH + "/assets/images/grass.png").c_str(), icon);
 
+		win->setIcon(icon);
 		win->setMode(Window::WindowMode::WindowedMode);
 		win->setBackgroundColor({0, 0, 0, 1.0f});
 

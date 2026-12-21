@@ -1,4 +1,5 @@
 #include "Window.hpp"
+#include "Surface.hpp"
 
 #include <SDL3/SDL_oldnames.h>
 #include <SDL3/SDL_timer.h>
@@ -59,4 +60,17 @@ void Window::_setMode(void *wptr, Uint8 windowMode) {
 		else
 			SDL_HideCursor();
 	}
+}
+
+void Window::_setIcon(void *window, void *surf) {
+	auto &surface = *reinterpret_cast<Surface *>(surf);
+	auto icon = SDL_CreateSurfaceFrom(
+        surface.width,
+        surface.height,
+        SDL_PIXELFORMAT_RGBA32,
+        const_cast<Pixel*>(surface.pixels.data()),
+        surface.width * sizeof(Pixel)
+    );
+	SDL_SetWindowIcon(reinterpret_cast<SDL_Window *>(window), icon);
+	SDL_DestroySurface(icon);
 }

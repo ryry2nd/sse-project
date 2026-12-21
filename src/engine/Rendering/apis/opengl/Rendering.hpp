@@ -49,6 +49,7 @@ public:
 	virtual void setBackgroundColor(glm::vec4 color);
 	virtual void updateScreenRes();
 	virtual void setMode(Uint8);
+	virtual void setIcon(Surface *);
 	void setWindow();
 	~APIWindow();
 

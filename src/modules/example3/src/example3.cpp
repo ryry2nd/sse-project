@@ -50,6 +50,8 @@ std::vector<std::unique_ptr<BigObjects::Singularity>> bigObjects;
 const static Bigint SPEED = 10.0f;
 static Bigint sprint = 100.0f;
 
+Surface *icon;
+
 
 void setup3() {
 	sprint = 100.0f;
@@ -92,7 +94,7 @@ void setup3() {
 	fpsMat.mesh[0] = flatMesh;
 
 	bigShader = createShader((MODULE_PATH + "/shaders/bigObject").c_str());
-	bigImage = createImage((MODULE_PATH + "/assets/images/bigImage.png").c_str());
+	bigImage = createImage(icon);
 	bigMesh = createMesh(Objects::cubeVertices, Objects::vertCount, Objects::cubeIndices, Objects::indexCount);
 	cam = Camera();
 
@@ -263,6 +265,7 @@ extern "C" void setup() {
 	win = Module::runFunction<Window*>("com.ryan.example", Module::getFunction("com.ryan.example", "getWin"));
 	fbo = Module::runFunction<FrameBuffer*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFbo"));
 	font = Module::runFunction<Font*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFont"));
+	icon = Module::runFunction<Surface*>("com.ryan.example", Module::getFunction("com.ryan.example", "get_icon"));
 
 	ExApi::Loader e;
 	e.setup = (void *)&setup3;

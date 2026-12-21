@@ -2,6 +2,7 @@
 
 #include "Core.hpp"
 #include "RenderTarget.hpp"
+#include "Surface.hpp"
 
 namespace Engine::Rendering
 {
@@ -31,9 +32,11 @@ namespace Engine::Rendering
 		virtual void swapBuffer() = 0;
 		virtual void clearBackground() = 0;
 		virtual void setMode(Uint8) = 0;
+		virtual void setIcon(Surface *) = 0;
 	protected:
 		void *_create_window(glm::vec2 res, const char *name, Uint32 flags, Uint32 aa, Uint8 windowMode);
 		void _destroyWindow(void *);
 		void _setMode(void *wptr, Uint8);
+		void _setIcon(void *window, void *surf);
 	};
 }

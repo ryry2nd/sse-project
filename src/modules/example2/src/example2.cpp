@@ -60,6 +60,8 @@ glm::vec3 camRot;
 
 #define COMPUTE_SHADER_THREADS 256
 
+Surface *icon;
+
 class Chunk {
 private:
 	struct Sizes {
@@ -105,17 +107,19 @@ public:
 		generateShader = createShader((MODULE_PATH + "/shaders/chunkGenerate").c_str(), true);
 		shader = createShader((MODULE_PATH + "/shaders/hill").c_str());
 
-		Surface atlasS;
-		atlasS.width = 128;
-		atlasS.height = 128 * 10;
-
-		std::string texts[] = {"dirt.png", "grass_side.png", "grass_top.png",
+		std::string texts[] = {"dirt.png", "grass_side.png",
 			"stone.png", "wood_side.png", "wood_top.png",
 			"leaves.png", "bedrock.png", "sand.png",
 			"water.png"
 		};
 
-		for (int i = 0; i < 10; i++) {
+		Surface atlasS;
+		atlasS.width = 128;
+		atlasS.height = 128 * ((sizeof(texts) / sizeof(texts[0])) + 1);
+
+		atlasS.pixels.insert(atlasS.pixels.end(), icon->pixels.begin(), icon->pixels.end());
+
+		for (int i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
 			Surface surf;
 			Surface::loadFile((MODULE_PATH + "/assets/textures/" + texts[i]).c_str(), &surf);
 
@@ -429,6 +433,7 @@ extern "C" void setup() {
 	win = Module::runFunction<Window*>("com.ryan.example", Module::getFunction("com.ryan.example", "getWin"));
 	fbo = Module::runFunction<FrameBuffer*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFbo"));
 	font = Module::runFunction<Font*>("com.ryan.example", Module::getFunction("com.ryan.example", "getFont"));
+	icon = Module::runFunction<Surface*>("com.ryan.example", Module::getFunction("com.ryan.example", "get_icon"));
 
 	ExApi::Loader e;
 	e.setup = (void *)&setup2;

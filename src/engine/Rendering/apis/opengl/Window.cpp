@@ -123,6 +123,10 @@ void APIWindow::setMode(Uint8 mode) {
 	_setMode(window, mode);
 }
 
+void APIWindow::setIcon(Surface *surf) {
+	_setIcon(window, surf);
+}
+
 APIWindow::~APIWindow()
 {
 	SCOPE("Rendering::OpenGL::Window::delete");
